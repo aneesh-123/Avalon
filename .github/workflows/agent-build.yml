@@ -159,9 +159,18 @@ jobs:
             change, change no code: put your question or reason in
             .factory/summary.md and stop.
 
+      - name: Restore git access
+        # The Claude action points origin at its own app token and removes
+        # checkout's credentials; that token is revoked when the action ends,
+        # so later pushes need this job's own token again.
+        if: always()
+        run: |
+          git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git config --local --unset-all "credential.https://github.com.helper" || true
+
       - name: Check nothing secret got into the change
         run: |
-          git add -A -- . ':!.factory'
+          git add -A   # .factory/ is gitignored, so it stays out
           if git diff --cached | grep -E -q 'sk-ant-[A-Za-z0-9_-]{10,}|ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}'; then
             echo "A token-shaped string is in the change. Refusing to push it."
             git reset -q --hard
@@ -183,7 +192,7 @@ jobs:
         id: save
         run: |
           [ -f .factory/summary.md ] || echo "Claude finished without leaving a summary." > .factory/summary.md
-          git add -A -- . ':!.factory'
+          git add -A   # .factory/ is gitignored, so it stays out
           if git diff --cached --quiet; then
             echo "changed=0" >> $GITHUB_OUTPUT
           else
