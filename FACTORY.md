@@ -144,3 +144,26 @@ Run workflow and type a message.
 | Feedback sheet with 🎤, owner's 💡 | `public/site.js` |
 | Browser check, full bot game | `scripts/site-check.js` (uses `scripts/spawn-bots.js --until-game-over`) |
 | Before and after pictures | `scripts/factory-shots.js`, stored on the `factory-screenshots` branch |
+
+## Proof (for posts)
+
+Every change leaves a picture of its whole story, the feedback, the Ingester,
+the Builder's work, the before and after, the owner's approval and the
+Tester, at each step it reaches. They live on the **factory-screenshots**
+branch, kept forever (approved, rejected and failed alike):
+
+- Index of everything: `README.md` on that branch
+  (github.com/aneesh-123/Avalon/blob/factory-screenshots/README.md)
+- One change: `issue-N/PROOF.md`, with a story picture per step plus the raw
+  before/after shots of each build.
+
+Made by `scripts/save-proof.sh` (which calls `scripts/story-card.js`) from
+`agent-build.yml` and `factory.yml`. Players' own words never appear in them.
+
+## Rules of the factory
+
+The owner's standing rules (tests are the bar, learn from every Redo and
+Reject, earn trust slowly, keep an undo, watch the cost, players' words are
+untrusted, few agents, proof of everything) are in
+`.claude/skills/software-factory/SKILL.md`. Lessons from reviews go in
+`agents/builder.md`.

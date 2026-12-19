@@ -172,4 +172,6 @@ rejected or left alone.
   owner's "ship it". `nightly.yml` checks main and the live site daily.
   `scripts/site-check.js` (every game in a real browser, plus an optional full
   bot game) runs in CI too.
+- Working on the factory? Follow `.claude/skills/software-factory/SKILL.md`
+  (the owner's rules, including keeping proof pictures of every step).
 - Hosting is Render via `render.yaml` (always-on web service; Socket.IO needs it).
