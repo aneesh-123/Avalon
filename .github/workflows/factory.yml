@@ -77,6 +77,9 @@ jobs:
         run: |
           gh api -X PATCH repos/$GITHUB_REPOSITORY/pulls/$PR -f state=closed >/dev/null
           gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$BRANCH" >/dev/null || true
+          for l in factory:ready factory:stuck factory:question factory:waiting; do
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/issues/$N/labels/${l/:/%3A}" >/dev/null 2>&1 || true
+          done
           gh api repos/$GITHUB_REPOSITORY/issues/$N/comments -f body="🗑️ Dropped. Nothing changed on the live site." >/dev/null
           gh api -X PATCH repos/$GITHUB_REPOSITORY/issues/$N -f state=closed -f state_reason=not_planned >/dev/null
 
