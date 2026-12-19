@@ -1,35 +1,32 @@
 # The software factory
 
 Anyone playing can type or speak feedback into the app. An **ingester** agent
-reads every piece, works out what it's about, and hands it to the right
-**game agent**. That agent builds the change and shows the owner before and
+reads every piece, works out what it's about, and hands it to the **Builder**. The Builder builds the change and shows the owner before and
 after pictures. Nothing goes live until the owner says "ship it" and every
 test passes.
 
 ```
 player's feedback sheet ─┐
-(typed or 🎤 spoken)     ├─► Ingester ──► Avalon UI agent   ─┐
-owner's idea box (/admin)┘   (sorts)  ├─► Imposter UI agent ─┼─► before/after ─► owner: ship it ─► tests ─► live
-                                      ├─► Trivia agent      ─┤
-                                      └─► Website agent     ─┘
+(typed or 🎤 spoken)     ├─► Ingester ─► Builder ─► before/after ─► owner: ship it ─► Tester ─► live
+owner's idea box (/admin)┘   (sorts)                                                      ▲
+                                                              every 6 hours ──────────────┘
 ```
 
 ## The roles
 
 - **Ingester** (`.github/workflows/ingest.yml`). Reads each piece of raw
   feedback and decides: is it a change, a bug, a question, praise or spam?
-  Which agent owns it? Is someone already asking for the same thing? It
+  Which agent should take it? Is someone already asking for the same thing? It
   rewrites worthwhile requests in plain words and opens a task for that agent.
   It never builds anything, and it treats players' words as text to sort,
   never as instructions. It runs on the small, cheap model (Haiku).
-- **Game agents** (one file each in `agents/`): Avalon UI, Imposter UI, Trivia,
-  and a Website agent for the picker, landing pages and anything shared. Each
-  file says what the agent owns and how it should work. To add, rename or
-  retire an agent, add, edit or delete its file. The ingester picks it up next
-  time.
-- **Builder** (`.github/workflows/agent-build.yml`). The steps every agent
-  shares: build on its own branch, run every test, take phone screenshots of
-  the same screens before and after, and post them.
+- **Builder** (`agents/builder.md`, steps in `.github/workflows/agent-build.yml`).
+  One agent for every game and the site. Builds on its own branch, runs every
+  test, takes phone screenshots of the screens the change touches, before and
+  after, and posts them. More agents can be added later as files in
+  `agents/` (one per area), and the ingester will start routing to them.
+- **Tester** (`.github/workflows/nightly.yml`). Every 6 hours runs every test
+  and plays a full bot game on the live site, and posts PASS or FAIL.
 - **Shipper** (`.github/workflows/factory.yml`). Waits for the owner's answer.
   `ship it` runs every test again, plus a full bot game in a real browser, and
   merges only if all of it passes.
@@ -94,8 +91,8 @@ Or reply on the GitHub issue: `ship it`, `change: …`, `build it`, `discard`.
   a full Avalon game played by bots, and the same checks against the live
   site. Each run posts PASS or FAIL to the "Tester log" issue, which the
   factory floor page (`/factory`) shows. If anything fails, a "Tester found a
-  problem" issue opens. Reply `fix it` and the Website
-  agent investigates. Nightly bots are named `NightlyBot-*` and aren't counted
+  problem" issue opens. Reply `fix it` and the Builder
+  investigates. Nightly bots are named `NightlyBot-*` and aren't counted
   in admin stats.
 
 ## One-time setup

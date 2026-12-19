@@ -75,7 +75,7 @@
     .aside { display: flex; gap: 10px; align-items: center; margin: 8px 0; }
     .aside .bub { max-width: 100%; }
     footer { text-align: center; color: #8f8268; font-weight: 600; font-size: .85rem; margin-top: 30px; }
-    @media (max-width: 520px) { .mate { width: 76px; } .av { width: 58px; height: 58px; font-size: 1.7rem; } .bub { max-width: 84%; } }
+    @media (max-width: 520px) { .crew { gap: 12px 4px; flex-wrap: nowrap; } .mate { width: 66px; } .av { width: 56px; height: 56px; font-size: 1.6rem; } .mate .nm { font-size: .82rem; } .bub { max-width: 84%; } }
   </style>
 </head>
 <body>
@@ -103,11 +103,8 @@
     // Each agent is a character. Colors and faces only; the roles come from the agents/ files.
     const LOOK = {
       players:       { face: '👥', c: '#5b8def', name: 'Players',   does: 'Anyone playing taps Feedback and types or says what they would change.' },
-      ingester:      { face: '🧠', c: '#c9a96e', name: 'Ingester',  does: 'Reads every piece of feedback, throws out spam and repeats, and hands real ideas to the right agent.' },
-      'avalon-ui':   { face: '⚔️', c: '#9b7cf0', name: 'Avalon' },
-      'imposter-ui': { face: '🕵️', c: '#e0709a', name: 'Imposter' },
-      trivia:        { face: '🏆', c: '#f0a050', name: 'Trivia' },
-      site:          { face: '🌐', c: '#3fc0b8', name: 'Website' },
+      ingester:      { face: '🧠', c: '#c9a96e', name: 'Ingester',  does: 'Reads every piece of feedback, throws out spam and repeats, and hands real ideas to the Builder.' },
+      builder:       { face: '🔨', c: '#9b7cf0', name: 'Builder',   does: 'Builds every change, for any game or the site, runs every test, and photographs the before and after.' },
       tester:        { face: '🧪', c: '#5fd38a', name: 'Tester',    does: 'Every 6 hours, runs every test and plays a full game with bots on the live site. Shouts if anything breaks.' },
       me:            { face: '👑', c: '#e8d5a8', name: 'Me',        does: 'Sees the before and after. Nothing goes live until I say ship it.' },
     };
@@ -176,7 +173,7 @@
       L.push(line('players', r.from === 'owner' ? 'I have an idea 💡' : 'New feedback 💬'));
       L.push(line('ingester', `${esc(r.title)} <span class="to">→ ${esc(look(ag).name)}</span>`));
       if (r.stage === 'waiting') L.push(line('ingester', 'Daily limit hit. Waiting for the boss ⏸️'));
-      else L.push(line(ag, 'On it 🔨'));
+      else L.push(line(ag, 'On it 🛠️'));
       if (r.resultAt) {
         const th = pics.length ? `<div class="thumbs"><img src="${esc(pics[0].before)}" alt="before"><img src="${esc(pics[0].after)}" alt="after"></div>` : '';
         L.push(line(ag, r.tests === 'pass' ? 'Done ✨ Tests pass. Take a look' : 'Done. Take a look', th));

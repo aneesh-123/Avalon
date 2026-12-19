@@ -237,7 +237,7 @@ async function floor() {
   if (!process.env.FACTORY_GITHUB_TOKEN) return { ok: false, error: 'Add FACTORY_GITHUB_TOKEN in Render to see the factory.' };
   if (floorCache.data && Date.now() - floorCache.at < 60_000) return floorCache.data;
   const { listAgents } = require('../scripts/agents');
-  const agents = listAgents().map(a => ({ id: a.id, name: a.name, does: a.route_when }));
+  const agents = listAgents().map(a => ({ id: a.id, name: a.name, does: a.route_when, fallback: a.fallback }));
   const issues = (await gh('GET', `/issues?labels=${LABEL}&state=all&per_page=30&sort=created&direction=desc`))
     .filter(i => !i.pull_request);
   const requests = await Promise.all(issues.map(async i => {
@@ -247,8 +247,12 @@ async function floor() {
     return {
       number: i.number,
       title: i.title.replace(/^(Idea|Feedback):\s*/, '').replace(/^\[[^\]]+\]\s*/, ''),
-      agent: agentOf(i),
-      agentId: agentLabel ? agentLabel.name.slice(6) : null,
+      // Requests made before agents were merged keep their old label; show them under today's agent.
+      ...(() => {
+        const id = agentLabel ? agentLabel.name.slice(6) : null;
+        const known = agents.find(a => a.id === id) || agents.find(a => a.fallback) || agents[0];
+        return known ? { agent: known.name, agentId: known.id } : { agent: agentOf(i), agentId: id };
+      })(),
       status, stage: STAGE[status] || 'building',
       from: (i.labels || []).some(l => l.name === 'from-player') ? 'player' : 'owner',
       at: i.created_at, updated: i.updated_at, closedAt: i.closed_at, url: i.html_url,
