@@ -69,9 +69,12 @@ Or reply on the GitHub issue: `ship it`, `change: …`, `build it`, `discard`.
   saved.
 - Nothing reaches the live site without the owner's `ship it`, and only the
   repo owner's own replies count.
-- **The repo is public**, so players' feedback text shows up in its issues and
-  Actions logs. Their email address is never sent. Making the repo private
-  hides it, but then GitHub Actions is limited to 2,000 free minutes a month.
+- **Players' words never appear on GitHub**, even though the repo is public.
+  The site locks each piece of feedback with `FACTORY_FEEDBACK_KEY` before
+  sending it. Only the ingester can unlock it, and it never prints it. Issues
+  and the ingester log only show the ingester's own neutral summary. Rude,
+  offensive or personal feedback is marked spam, and nothing about it is
+  posted. You see the exact words on /admin, and their email is never sent.
 
 ## What it costs
 
@@ -112,10 +115,14 @@ Or reply on the GitHub issue: `ship it`, `change: …`, `build it`, `discard`.
    "feedback" event). In Render, open the service → Environment, add
    `FACTORY_GITHUB_TOKEN` with that token, and make sure `ADMIN_PASSWORD` is
    set.
-5. **Point the nightly check at the live site.** On GitHub, open Settings →
+5. **Make a lock key for feedback.** Make up a long random passphrase (a
+   password manager can make one). Add it in Render as `FACTORY_FEEDBACK_KEY`.
+   Add the same passphrase on GitHub as a repository secret with the same
+   name. Until both are set, nothing is sent.
+6. **Point the nightly check at the live site.** On GitHub, open Settings →
    Secrets and variables → Actions → Variables → New repository variable.
    Name it `LIVE_URL` and give it your Render address.
-6. **Optional uptime alert:** a free monitor (for example UptimeRobot) that
+7. **Optional uptime alert:** a free monitor (for example UptimeRobot) that
    checks `<your site>/ping` every 5 minutes and emails you if it's down.
 
 **Try it:** open the live site, tap Feedback, say or type something, and send
@@ -132,7 +139,8 @@ Run workflow and type a message.
 | Builder shared by every agent | `.github/workflows/agent-build.yml` |
 | Ship, change, build, discard | `.github/workflows/factory.yml` |
 | Nightly check | `.github/workflows/nightly.yml` |
-| Feedback forwarding, admin routes | `server/factory.js`, `server/site.js`, `server/admin.html` |
+| Feedback forwarding (sealed), admin routes | `server/factory.js`, `server/site.js`, `server/admin.html` |
+| Unsealing inside the ingester | `scripts/open-feedback.js` |
 | Feedback sheet with 🎤, owner's 💡 | `public/site.js` |
 | Browser check, full bot game | `scripts/site-check.js` (uses `scripts/spawn-bots.js --until-game-over`) |
 | Before and after pictures | `scripts/factory-shots.js`, stored on the `factory-screenshots` branch |

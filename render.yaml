@@ -22,5 +22,7 @@ services:
         sync: false
       - key: FACTORY_GITHUB_TOKEN   # sends feedback and ideas to the ingester (see FACTORY.md)
         sync: false
+      - key: FACTORY_FEEDBACK_KEY   # same passphrase as the GitHub secret; seals feedback words
+        sync: false
       - key: SITE_URL          # e.g. https://yourdomain.com, used in sitemap.xml
         sync: false

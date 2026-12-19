@@ -6,6 +6,11 @@ const express = require('express');
 const { registerSiteRoutes } = require('../server/site');
 const factory = require('../server/factory');
 const metrics = require('../server/metrics');
+const { execFileSync } = require('child_process');
+
+// Opens a sealed payload the way the ingester workflow does.
+const open = payload => JSON.parse(execFileSync(process.execPath, [require.resolve('../scripts/open-feedback.js')],
+  { input: JSON.stringify(payload), env: { ...process.env, FACTORY_FEEDBACK_KEY: 'test-key' } })).words;
 
 let server, base, calls, realFetch;
 beforeAll(done => {
@@ -20,6 +25,7 @@ afterAll(done => { global.fetch = realFetch; server.close(done); });
 beforeEach(() => {
   process.env.ADMIN_PASSWORD = 'pw';
   process.env.FACTORY_GITHUB_TOKEN = 'tok';
+  process.env.FACTORY_FEEDBACK_KEY = 'test-key';
   delete process.env.FACTORY_REPO;
   delete process.env.FACTORY_PLAYER_FEEDBACK;
   delete process.env.FACTORY_PLAYER_EVENTS_PER_DAY;
@@ -30,7 +36,7 @@ beforeEach(() => {
     const ok = data => ({ ok: true, status: 200, json: async () => data });
     if (url.endsWith('/dispatches')) return { ok: true, status: 204, json: async () => { throw new Error('no body'); } };
     if (/\/issues\?labels=ingester-log/.test(url)) return ok([{ number: 50, comments: 2, html_url: 'log' }]);
-    if (/\/issues\/50\/comments/.test(url)) return ok([{ created_at: 'a', body: 'first' }, { created_at: 'b', body: 'second' }]);
+    if (/\/issues\/50\/comments/.test(url)) return ok([{ created_at: 'a', body: 'first<!-- fid:abc123 -->' }, { created_at: 'b', body: 'second' }]);
     if (/\/issues\?labels=factory/.test(url)) return ok([
       { number: 4, title: '[Trivia agent] Fix the Mars question', state: 'open', labels: [{ name: 'factory' }, { name: 'agent:trivia' }, { name: 'from-player' }, { name: 'factory:waiting' }], html_url: 'u4', created_at: 't' },
       { number: 3, title: 'Idea: Bigger buttons', state: 'open', labels: [{ name: 'factory' }, { name: 'factory:ready' }], html_url: 'u3', created_at: 't' },
@@ -70,8 +76,9 @@ test("the owner's idea goes to the ingester, marked as the owner's", async () =>
   expect(res.status).toBe(200);
   const d = calls.find(c => c.url.endsWith('/repos/aneesh-123/Avalon/dispatches'));
   expect(d.auth).toBe('Bearer tok');
-  expect(d.body).toEqual({ event_type: 'feedback',
-    client_payload: { from: 'owner', message: 'Make the vote buttons bigger on phones', game: 'avalon' } });
+  expect(d.body.event_type).toBe('feedback');
+  expect(d.body.client_payload).toMatchObject({ from: 'owner', game: 'avalon' });
+  expect(open(d.body.client_payload)).toBe('Make the vote buttons bigger on phones');
 });
 
 test("a player's feedback is saved and forwarded raw, without their email", async () => {
@@ -82,8 +89,11 @@ test("a player's feedback is saved and forwarded raw, without their email", asyn
   await new Promise(r => setTimeout(r, 20));
   expect(metrics._memory.feedback[0]).toMatchObject({ message: 'the reject button is too small', contact: 'me@example.com' });
   const d = calls.find(c => c.url.endsWith('/dispatches'));
-  expect(d.body.client_payload).toMatchObject({ from: 'player', message: 'the reject button is too small', game: 'avalon', rating: 'down' });
+  expect(d.body.client_payload).toMatchObject({ from: 'player', game: 'avalon', rating: 'down' });
+  expect(open(d.body.client_payload)).toBe('the reject button is too small');
   expect(JSON.stringify(d.body)).not.toContain('example.com');
+  // The words travel sealed: nothing readable reaches GitHub.
+  expect(JSON.stringify(d.body)).not.toContain('reject');
 });
 
 test('player forwarding stops at the daily cap, and can be switched off', async () => {
@@ -105,7 +115,7 @@ test('a GitHub outage never fails the player send', async () => {
 
 test('refuses an empty idea, and says so when the token is missing', async () => {
   expect((await req('POST', '/api/admin/ideas', { body: { text: ' ' } })).status).toBe(400);
-  delete process.env.FACTORY_GITHUB_TOKEN;
+  delete process.env.FACTORY_FEEDBACK_KEY;
   const res = await req('POST', '/api/admin/ideas', { body: { text: 'Bigger buttons' } });
   expect(res.status).toBe(400);
   expect(res.json.error).toMatch(/FACTORY_GITHUB_TOKEN/);
@@ -124,9 +134,10 @@ test('lists ideas with a plain status', async () => {
   expect(res.json.ideas[0]).toMatchObject({ agent: 'Trivia agent', fromPlayer: true });
 });
 
-test("shows the ingester's log, newest first", async () => {
-  const res = await req('GET', '/api/admin/ingester');
-  expect(res.json).toMatchObject({ ok: true, url: 'log', entries: [{ text: 'second' }, { text: 'first' }] });
+test("shows the ingester's log, newest first, with the raw words from this server only", async () => {
+  factory._recent.set('abc123', { id: 'abc123', message: 'raw player words' });
+  const res2 = await req('GET', '/api/admin/ingester');
+  expect(res2.json).toMatchObject({ ok: true, url: 'log', entries: [{ text: 'second', said: null }, { text: 'first', said: 'raw player words' }] });
 });
 
 test('ship, change and discard post the exact words the workflow listens for', async () => {

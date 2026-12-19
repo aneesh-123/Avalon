@@ -10,11 +10,18 @@
 //   FACTORY_GITHUB_TOKEN  a fine-grained token for the repo with
 //                         Issues: read/write and Contents: read/write (the
 //                         second is what GitHub requires to send an event)
+//   FACTORY_FEEDBACK_KEY  any long passphrase, also saved as a GitHub secret of
+//                         the same name. Feedback words are sealed with it, so
+//                         players' raw words never show up on GitHub (the repo
+//                         is public): only the ingester can open them, and it
+//                         only ever posts its own clean summary.
 //   FACTORY_REPO          owner/name, defaults to aneesh-123/Avalon
 // Comments are posted as the token's owner, which is what lets the workflow
 // trust them (it only acts on the repo owner's own words).
 //
 // Like metrics.js, this must never require server/db.js.
+
+const crypto = require('crypto');
 
 const LABEL = 'factory';
 const API = process.env.FACTORY_GITHUB_API || 'https://api.github.com';   // overridable for demos
@@ -37,7 +44,26 @@ const PLAYER_EVENTS_PER_DAY = () => parseInt(process.env.FACTORY_PLAYER_EVENTS_P
 const sent = { day: '', count: 0 };
 
 function repo() { return process.env.FACTORY_REPO || 'aneesh-123/Avalon'; }
-function enabled() { return !!process.env.FACTORY_GITHUB_TOKEN; }
+function enabled() { return !!(process.env.FACTORY_GITHUB_TOKEN && process.env.FACTORY_FEEDBACK_KEY); }
+
+// AES-256-GCM, key = sha256(passphrase). Opened by scripts/open-feedback.js.
+function seal(obj) {
+  const key = crypto.createHash('sha256').update(process.env.FACTORY_FEEDBACK_KEY).digest();
+  const iv = crypto.randomBytes(12);
+  const c = crypto.createCipheriv('aes-256-gcm', key, iv);
+  const body = Buffer.concat([c.update(JSON.stringify(obj), 'utf8'), c.final()]);
+  return Buffer.concat([iv, c.getAuthTag(), body]).toString('base64');
+}
+
+// The raw words of recent feedback, kept here (never on GitHub) so /admin can
+// show them next to what the ingester decided. Lost on restart; the full
+// feedback list on /admin keeps them for good.
+const RECENT_CAP = 300;
+const recent = new Map();
+function remember(entry) {
+  recent.set(entry.id, entry);
+  while (recent.size > RECENT_CAP) recent.delete(recent.keys().next().value);
+}
 
 async function gh(method, path, body) {
   const res = await fetch(`${API}/repos/${repo()}${path}`, {
@@ -66,8 +92,10 @@ function clean(text, max) {
   return String(text ?? '').replace(/\r/g, '').trim().slice(0, max);
 }
 
-async function dispatch(payload) {
-  await gh('POST', '/dispatches', { event_type: 'feedback', client_payload: payload });
+async function dispatch({ message, ...meta }) {
+  const id = crypto.randomBytes(5).toString('hex');
+  remember({ id, message, at: new Date().toISOString(), ...meta });
+  await gh('POST', '/dispatches', { event_type: 'feedback', client_payload: { id, ...meta, sealed: seal({ message }) } });
 }
 
 // The owner's idea box. Goes through the ingester like everything else, so
@@ -75,7 +103,7 @@ async function dispatch(payload) {
 async function createIdea({ text, game }) {
   text = clean(text, 4000);
   if (text.length < 5) return { ok: false, error: 'Write a bit more about the idea.' };
-  if (!enabled()) return { ok: false, error: 'The idea box is off. Add FACTORY_GITHUB_TOKEN in Render to turn it on.' };
+  if (!enabled()) return { ok: false, error: 'The idea box is off. Add FACTORY_GITHUB_TOKEN and FACTORY_FEEDBACK_KEY in Render to turn it on.' };
   await dispatch({ from: 'owner', message: text, game: GAMES[game] ? game : null });
   return { ok: true };
 }
@@ -127,7 +155,11 @@ async function ingesterLog() {
   if (comments.length < 10 && page > 1) comments = (await gh('GET', `/issues/${log.number}/comments?per_page=30&page=${page - 1}`)).concat(comments);
   return {
     ok: true, enabled: true, url: log.html_url,
-    entries: comments.slice(-12).reverse().map(c => ({ at: c.created_at, text: c.body })),
+    entries: comments.slice(-12).reverse().map(c => {
+      const fid = /<!-- fid:([0-9a-f]+) -->/.exec(c.body || '');
+      const said = fid && recent.get(fid[1]);
+      return { at: c.created_at, text: (c.body || '').replace(/<!--[\s\S]*?-->/g, '').trim(), said: said ? said.message : null };
+    }),
   };
 }
 
@@ -169,4 +201,4 @@ async function answer(number, kind, text) {
   return { ok: true };
 }
 
-module.exports = { createIdea, forwardFeedback, listIdeas, ingesterLog, answer, enabled, _statusOf: statusOf, _sent: sent };
+module.exports = { _recent: recent, createIdea, forwardFeedback, listIdeas, ingesterLog, answer, enabled, _statusOf: statusOf, _sent: sent };

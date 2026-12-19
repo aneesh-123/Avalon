@@ -204,7 +204,7 @@
       const box = document.getElementById('ideas');
       const d = await api('GET', '/api/admin/ideas').catch(e => ({ ok: false, error: e.message }));
       if (d.enabled === false) {
-        box.innerHTML = '<div class="warn">The idea box is off. Add FACTORY_GITHUB_TOKEN in Render to turn it on.</div>';
+        box.innerHTML = '<div class="warn">The idea box is off. Add FACTORY_GITHUB_TOKEN and FACTORY_FEEDBACK_KEY in Render to turn it on.</div>';
         document.getElementById('idea-send').disabled = true;
         return;
       }
@@ -277,7 +277,7 @@
       const md = t => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/ · \[run\]\([^)]*\)/g, '').replace(/\[run\]\([^)]*\)/g, '')
         .replace(/^&gt; (.*)$/gm, '<span class="q">“$1”</span>').replace(/_(.+?)_/g, '$1');
       box.innerHTML = `<h3>What the ingester did</h3>${d.entries.map(e =>
-        `<div class="le">${md(e.text)}</div>`).join('')}${d.url ? `<a class="plain" href="${esc(d.url)}" target="_blank" rel="noopener">Full log</a>` : ''}`;
+        `<div class="le">${e.said ? `<span class="q">“${esc(e.said)}”</span>\n` : ''}${md(e.text)}</div>`).join('')}${d.url ? `<a class="plain" href="${esc(d.url)}" target="_blank" rel="noopener">Full log</a>` : ''}`;
     }
     const loadAll = () => { loadIdeas(); loadLog(); };
     loadAll();
