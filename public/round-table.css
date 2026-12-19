@@ -603,10 +603,10 @@ body.rt-avalon .meta-order-btn { font-size: .68rem; padding: 8px 7px; letter-spa
 .quick-create { margin-top: 18px; }
 .quick-create .section-label { margin-top: 0; }
 .quick-customise-link {
-  display: block; margin: 16px auto 0; padding: 10px 14px;
-  background: none; border: none; cursor: pointer;
-  font-family: 'Crimson Text', Georgia, serif; font-size: 1.05rem; font-weight: 600;
-  color: #f0d58f; text-decoration: underline; text-underline-offset: 4px;
+  display: block; width: 100%; margin: 12px 0 0; padding: 13px 14px; cursor: pointer;
+  background: #c9a96e14; border: 1px solid #c9a96e99; border-radius: 8px;
+  font-family: 'Crimson Text', Georgia, serif; font-size: 1.1rem; font-weight: 700;
+  color: #f0d58f;
 }
 
 /* Game header: three buttons instead of five, bigger and easier to hit. */
