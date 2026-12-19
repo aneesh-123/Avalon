@@ -216,7 +216,7 @@ const STAGE = {
 // Pull the summary and picture pairs out of the builder's latest result comment.
 function readResult(comments) {
   const c = [...comments].reverse().find(x => /^## (✅|⚠️|❓|🛑)/u.test(x.body || ''));
-  if (!c) return { summary: null, pictures: [], tests: null };
+  if (!c) return { resultAt: null, summary: null, pictures: [], tests: null };
   const body = c.body.replace(/\r/g, '');
   const after = body.split('\n').slice(1).join('\n');
   const summary = after.split(/\n\| Before|\nAll tests|\nSome tests|\n\*\*Reply|\nReply \*\*/)[0].trim();
@@ -225,6 +225,7 @@ function readResult(comments) {
   let m;
   while ((m = row.exec(body))) pictures.push({ before: m[1], after: m[2] });
   return {
+    resultAt: c.created_at || null,
     summary: summary.slice(0, 900) || null,
     pictures,
     tests: /All tests pass/.test(body) ? 'pass' : /Some tests fail/.test(body) ? 'fail' : null,
@@ -250,11 +251,21 @@ async function floor() {
       agentId: agentLabel ? agentLabel.name.slice(6) : null,
       status, stage: STAGE[status] || 'building',
       from: (i.labels || []).some(l => l.name === 'from-player') ? 'player' : 'owner',
-      at: i.created_at, updated: i.updated_at, url: i.html_url,
+      at: i.created_at, updated: i.updated_at, closedAt: i.closed_at, url: i.html_url,
       ...readResult(comments),
     };
   }));
   const log = await ingesterLog().catch(() => ({ entries: [] }));
+  // The Tester's reports: one comment per run on the issue labelled tester-log.
+  let tester = [];
+  try {
+    const [tl] = await gh('GET', '/issues?labels=tester-log&state=all&per_page=1');
+    if (tl && tl.comments) {
+      const page = Math.max(1, Math.ceil(tl.comments / 30));
+      tester = (await gh('GET', `/issues/${tl.number}/comments?per_page=30&page=${page}`))
+        .slice(-6).reverse().map(c => ({ at: c.created_at, text: (c.body || '').replace(/<!--[\s\S]*?-->/g, '').trim() }));
+    }
+  } catch { /* no reports yet */ }
   const [logIssue] = await gh('GET', '/issues?labels=ingester-log&state=all&per_page=1').catch(() => []);
   const count = st => requests.filter(r => r.stage === st).length;
   const data = {
@@ -262,6 +273,7 @@ async function floor() {
     agents,
     requests,
     decisions: (log.entries || []).map(e => ({ at: e.at, text: e.text })),   // no raw words
+    tester,
     counts: {
       feedback: logIssue ? logIssue.comments : 0,
       routed: requests.length,

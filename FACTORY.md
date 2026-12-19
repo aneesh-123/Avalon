@@ -90,9 +90,11 @@ Or reply on the GitHub issue: `ship it`, `change: …`, `build it`, `discard`.
 
 - **Every push:** the full test suite, a server boot test, and a real browser
   that opens every game and fails on any JavaScript error.
-- **Every night** (`nightly.yml`): the same on main, plus a full Avalon game
-  played by bots, and the same checks against the live site. If anything
-  fails, a "Nightly check failed" issue opens. Reply `fix it` and the Website
+- **The Tester agent, every 6 hours** (`nightly.yml`): the same on main, plus
+  a full Avalon game played by bots, and the same checks against the live
+  site. Each run posts PASS or FAIL to the "Tester log" issue, which the
+  factory floor page (`/factory`) shows. If anything fails, a "Tester found a
+  problem" issue opens. Reply `fix it` and the Website
   agent investigates. Nightly bots are named `NightlyBot-*` and aren't counted
   in admin stats.
 
@@ -138,7 +140,8 @@ Run workflow and type a message.
 | Ingester | `.github/workflows/ingest.yml` |
 | Builder shared by every agent | `.github/workflows/agent-build.yml` |
 | Ship, change, build, discard | `.github/workflows/factory.yml` |
-| Nightly check | `.github/workflows/nightly.yml` |
+| Tester (every 6h) | `.github/workflows/nightly.yml` |
+| Factory floor page | `server/factory.html` at `/factory` (admin only unless `FACTORY_PAGE_PUBLIC=1`) |
 | Feedback forwarding (sealed), admin routes | `server/factory.js`, `server/site.js`, `server/admin.html` |
 | Unsealing inside the ingester | `scripts/open-feedback.js` |
 | Feedback sheet with 🎤, owner's 💡 | `public/site.js` |
