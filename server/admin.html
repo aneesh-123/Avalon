@@ -55,6 +55,13 @@
     .pill.ready { background: #c9a96e; color: #12100a; }
     .pill.live { background: #2f6b3a; color: #e9ffe9; }
     .pill.stuck, .pill.needs { background: #7a2e22; color: #ffe9e4; }
+    .pill.waiting { background: #3a5a8a; color: #eef4ff; }
+    .it-by { color: #b8a888; font-weight: 600; font-size: 0.9rem; margin-top: 2px; }
+    .log { margin-top: 18px; }
+    .log h3 { margin: 0 0 6px; color: #f0dfb8; font-size: 1.05rem; }
+    .log .le { border-top: 1px solid #ffffff12; padding: 10px 0; white-space: pre-wrap; color: #e8d5a8; font-size: 0.95rem; }
+    .log .le b { color: #fff3d6; }
+    .log .le .q { color: #fff3d6; font-style: italic; }
     .it-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
     .change-box { margin-top: 10px; }
     .toggle { display: flex; gap: 10px; align-items: center; color: #b8a888; font-weight: 600; margin-top: 12px; }
@@ -88,6 +95,7 @@
       </div>
       <div class="note" id="idea-note"></div>
       <div class="ideas" id="ideas"></div>
+      <div class="log" id="ingester"></div>
       <label class="toggle"><input type="checkbox" id="idea-btn-toggle"> Show a 💡 button in the games on this phone only</label>
     </section>
     <div id="out">Loading…</div>
@@ -182,7 +190,7 @@
     load(30);
 
     // ── Idea factory ──
-    const PILL = { 'Ready for your OK': 'ready', 'Live': 'live', 'Stuck': 'stuck', 'Needs you': 'needs' };
+    const PILL = { 'Ready for your OK': 'ready', 'Live': 'live', 'Stuck': 'stuck', 'Needs you': 'needs', 'Waiting for you': 'waiting' };
     const note = (el, text, kind) => { el.textContent = text; el.className = 'note' + (kind ? ' ' + kind : ''); };
     async function api(method, url, body) {
       const res = await fetch(url, { method, credentials: 'same-origin',
@@ -205,10 +213,13 @@
       box.innerHTML = d.ideas.map(i => `
         <div class="it" data-n="${i.number}">
           <div class="it-top"><span class="it-title">${esc(i.title)}</span><span class="pill ${PILL[i.status] || ''}">${esc(i.status)}</span></div>
+          ${i.agent || i.fromPlayer ? `<div class="it-by">${esc(i.agent || '')}${i.agent && i.fromPlayer ? ' · ' : ''}${i.fromPlayer ? 'from a player' : ''}</div>` : ''}
           <div class="it-actions">
             <a class="plain" href="${esc(i.url)}" target="_blank" rel="noopener">${i.status === 'Ready for your OK' ? 'See before &amp; after' : 'Open'}</a>
             ${i.status === 'Ready for your OK' ? '<button class="gold" data-act="ship">Ship it</button><button class="plain" data-act="change">Change it</button>' : ''}
-            ${['Ready for your OK', 'Stuck', 'Needs you'].includes(i.status) ? (i.status === 'Ready for your OK' ? '' : '<button class="plain" data-act="change">Reply</button>') + '<button class="plain" data-act="discard">Discard</button>' : ''}
+            ${i.status === 'Waiting for you' ? '<button class="gold" data-act="build">Build it</button>' : ''}
+            ${['Stuck', 'Needs you'].includes(i.status) ? '<button class="plain" data-act="change">Reply</button>' : ''}
+            ${['Ready for your OK', 'Stuck', 'Needs you', 'Waiting for you'].includes(i.status) ? '<button class="plain" data-act="discard">Discard</button>' : ''}
           </div>
           <div class="note"></div>
         </div>`).join('');
@@ -223,8 +234,8 @@
       btn.disabled = false;
       if (!d.ok) return note(n, d.error || 'Could not send it.', 'bad');
       text.value = '';
-      note(n, 'Sent. Claude is on it. Pictures show up here in about 15 to 30 minutes.', 'ok');
-      loadIdeas();
+      note(n, 'Sent to the ingester. It picks an agent in about a minute; pictures follow in 15 to 30 minutes.', 'ok');
+      setTimeout(loadAll, 45000);
     });
 
     document.getElementById('ideas').addEventListener('click', async e => {
@@ -246,7 +257,8 @@
       btn.disabled = false;
       if (!d.ok) return note(out, d.error || 'Could not send it.', 'bad');
       note(out, act === 'ship' ? 'Running the tests. If they pass it goes live in a few minutes.'
-        : act === 'discard' ? 'Thrown away.' : 'Sent. New pictures in about 15 to 30 minutes.', 'ok');
+        : act === 'discard' ? 'Thrown away.' : act === 'build' ? 'Building. Pictures in about 15 to 30 minutes.'
+        : 'Sent. New pictures in about 15 to 30 minutes.', 'ok');
       setTimeout(loadIdeas, 4000);
     });
 
@@ -257,7 +269,19 @@
       toggle.checked = localStorage.getItem('gn-admin-idea') === '1';
       toggle.addEventListener('change', () => localStorage.setItem('gn-admin-idea', toggle.checked ? '1' : '0'));
     } catch { toggle.closest('label').hidden = true; }
-    loadIdeas();
+    // What the ingester did with each piece of feedback, newest first.
+    async function loadLog() {
+      const box = document.getElementById('ingester');
+      const d = await api('GET', '/api/admin/ingester').catch(() => ({ ok: false }));
+      if (!d.ok || !d.entries.length) { box.innerHTML = ''; return; }
+      const md = t => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/ · \[run\]\([^)]*\)/g, '').replace(/\[run\]\([^)]*\)/g, '')
+        .replace(/^&gt; (.*)$/gm, '<span class="q">“$1”</span>').replace(/_(.+?)_/g, '$1');
+      box.innerHTML = `<h3>What the ingester did</h3>${d.entries.map(e =>
+        `<div class="le">${md(e.text)}</div>`).join('')}${d.url ? `<a class="plain" href="${esc(d.url)}" target="_blank" rel="noopener">Full log</a>` : ''}`;
+    }
+    const loadAll = () => { loadIdeas(); loadLog(); };
+    loadAll();
+    setInterval(loadAll, 60000);
     if (location.hash === '#idea') document.getElementById('idea-text').focus();
   </script>
 </body>

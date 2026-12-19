@@ -136,7 +136,7 @@ function recordFeedback({ message, rating, game, contact, visitor, ua }) {
   };
   remember(memory.feedback, row);
   insert('site_feedback', row);
-  return { ok: true };
+  return { ok: true, device: row.device };
 }
 
 // ── Stats for /admin ──

@@ -66,6 +66,12 @@ function registerSiteRoutes(app) {
       visitor: b.visitor, ua: req.get('user-agent'),
     });
     res.status(result.ok ? 200 : 400).json(result);
+    // Raw words on to the ingester (server/factory.js). Never blocks or fails
+    // the player's send.
+    if (result.ok) {
+      factory.forwardFeedback({ message: b.message, rating: b.rating, game: b.game, device: result.device })
+        .catch(err => console.warn('[factory] feedback not forwarded:', err.message));
+    }
   });
 
   // admin.html lives outside public/ so it is only ever served behind the password.
@@ -82,12 +88,16 @@ function registerSiteRoutes(app) {
     res.set('Cache-Control', 'no-store');
     factory.listIdeas().then(r => res.json(r), ideaError(res));
   });
+  app.get('/api/admin/ingester', adminOnly, (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    factory.ingesterLog().then(r => res.json(r), ideaError(res));
+  });
   app.post('/api/admin/ideas', adminOnly, rateLimit(10, 60_000), json, (req, res) => {
     const b = req.body || {};
     factory.createIdea({ text: b.text, game: b.game })
       .then(r => res.status(r.ok ? 200 : 400).json(r), ideaError(res));
   });
-  app.post('/api/admin/ideas/:n/:kind(ship|change|discard)', adminOnly, rateLimit(20, 60_000), json, (req, res) => {
+  app.post('/api/admin/ideas/:n/:kind(ship|change|discard|build)', adminOnly, rateLimit(20, 60_000), json, (req, res) => {
     factory.answer(req.params.n, req.params.kind, (req.body || {}).text)
       .then(r => res.status(r.ok ? 200 : 400).json(r), ideaError(res));
   });

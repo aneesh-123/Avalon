@@ -58,6 +58,7 @@
             <button type="button" class="fb-thumb" data-rating="down" aria-label="Bad">👎</button>
           </div>
           <textarea class="fb-text" maxlength="2000" rows="4" placeholder="What should we fix or add?"></textarea>
+          <button type="button" class="fb-mic" hidden>🎤 Say it instead</button>
           <input class="fb-contact" type="text" maxlength="120" placeholder="Email (only if you want a reply)" autocomplete="email">
           <div class="fb-error" aria-live="polite"></div>
           <button type="submit" class="fb-send">Send</button>
@@ -73,6 +74,30 @@
       sheet.querySelectorAll('.fb-thumb').forEach(x => x.classList.remove('on'));
       b.classList.toggle('on', on);
     }));
+    // Speak instead of typing, where the browser can turn speech into text.
+    // (Phone keyboards' own mic button works everywhere else.)
+    const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const mic = sheet.querySelector('.fb-mic');
+    if (Speech) {
+      mic.hidden = false;
+      let rec = null;
+      mic.addEventListener('click', () => {
+        if (rec) { rec.stop(); return; }
+        const box = sheet.querySelector('.fb-text');
+        const before = box.value.trim();
+        rec = new Speech();
+        rec.lang = navigator.language || 'en-US';
+        rec.interimResults = true;
+        rec.continuous = true;
+        rec.onresult = ev => {
+          const said = Array.from(ev.results).map(r => r[0].transcript).join(' ');
+          box.value = (before ? before + ' ' : '') + said.trim();
+        };
+        rec.onend = rec.onerror = () => { rec = null; mic.classList.remove('on'); mic.textContent = '🎤 Say it instead'; };
+        try { rec.start(); mic.classList.add('on'); mic.textContent = '■ Stop'; } catch { rec = null; }
+      });
+    }
+
     form.addEventListener('submit', async e => {
       e.preventDefault();
       const err = sheet.querySelector('.fb-error');

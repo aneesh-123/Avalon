@@ -4,6 +4,8 @@
 const http    = require('http');
 const express = require('express');
 const { registerSiteRoutes } = require('../server/site');
+const factory = require('../server/factory');
+const metrics = require('../server/metrics');
 
 let server, base, calls, realFetch;
 beforeAll(done => {
@@ -19,13 +21,18 @@ beforeEach(() => {
   process.env.ADMIN_PASSWORD = 'pw';
   process.env.FACTORY_GITHUB_TOKEN = 'tok';
   delete process.env.FACTORY_REPO;
+  delete process.env.FACTORY_PLAYER_FEEDBACK;
+  delete process.env.FACTORY_PLAYER_EVENTS_PER_DAY;
+  factory._sent.day = ''; factory._sent.count = 0;
   calls = [];
   global.fetch = async (url, opts = {}) => {
     calls.push({ url, method: opts.method, body: opts.body ? JSON.parse(opts.body) : undefined, auth: opts.headers?.authorization });
     const ok = data => ({ ok: true, status: 200, json: async () => data });
-    if (url.endsWith('/labels')) return { ok: false, status: 422, json: async () => ({ message: 'exists' }) };
-    if (url.endsWith('/issues') && opts.method === 'POST') return ok({ number: 42, html_url: 'https://github.com/x/y/issues/42' });
+    if (url.endsWith('/dispatches')) return { ok: true, status: 204, json: async () => { throw new Error('no body'); } };
+    if (/\/issues\?labels=ingester-log/.test(url)) return ok([{ number: 50, comments: 2, html_url: 'log' }]);
+    if (/\/issues\/50\/comments/.test(url)) return ok([{ created_at: 'a', body: 'first' }, { created_at: 'b', body: 'second' }]);
     if (/\/issues\?labels=factory/.test(url)) return ok([
+      { number: 4, title: '[Trivia agent] Fix the Mars question', state: 'open', labels: [{ name: 'factory' }, { name: 'agent:trivia' }, { name: 'from-player' }, { name: 'factory:waiting' }], html_url: 'u4', created_at: 't' },
       { number: 3, title: 'Idea: Bigger buttons', state: 'open', labels: [{ name: 'factory' }, { name: 'factory:ready' }], html_url: 'u3', created_at: 't' },
       { number: 2, title: 'Idea: Dark mode', state: 'closed', labels: [{ name: 'factory' }, { name: 'factory:shipped' }], html_url: 'u2', created_at: 't' },
       { number: 1, title: 'Idea: Nope', state: 'closed', labels: [{ name: 'factory' }], html_url: 'u1', created_at: 't' },
@@ -58,16 +65,42 @@ test('needs the admin password', async () => {
   expect(calls).toHaveLength(0);
 });
 
-test('an idea becomes a labelled GitHub issue', async () => {
-  const res = await req('POST', '/api/admin/ideas', { body: { text: 'Make the vote buttons bigger on phones\nThey are hard to tap', game: 'avalon' } });
+test("the owner's idea goes to the ingester, marked as the owner's", async () => {
+  const res = await req('POST', '/api/admin/ideas', { body: { text: 'Make the vote buttons bigger on phones', game: 'avalon' } });
   expect(res.status).toBe(200);
-  expect(res.json).toMatchObject({ ok: true, number: 42 });
-  const issue = calls.find(c => c.url.endsWith('/repos/aneesh-123/Avalon/issues'));
-  expect(issue.auth).toBe('Bearer tok');
-  expect(issue.body.labels).toEqual(['factory']);
-  expect(issue.body.title).toBe('Idea: Make the vote buttons bigger on phones');
-  expect(issue.body.body).toContain('**Game:** Avalon');
-  expect(issue.body.body).toContain('They are hard to tap');
+  const d = calls.find(c => c.url.endsWith('/repos/aneesh-123/Avalon/dispatches'));
+  expect(d.auth).toBe('Bearer tok');
+  expect(d.body).toEqual({ event_type: 'feedback',
+    client_payload: { from: 'owner', message: 'Make the vote buttons bigger on phones', game: 'avalon' } });
+});
+
+test("a player's feedback is saved and forwarded raw, without their email", async () => {
+  metrics._memory.feedback.length = 0;
+  const res = await req('POST', '/api/feedback', { pw: null,
+    body: { message: 'the reject button is too small', rating: 'down', game: 'avalon', contact: 'me@example.com' } });
+  expect(res.status).toBe(200);
+  await new Promise(r => setTimeout(r, 20));
+  expect(metrics._memory.feedback[0]).toMatchObject({ message: 'the reject button is too small', contact: 'me@example.com' });
+  const d = calls.find(c => c.url.endsWith('/dispatches'));
+  expect(d.body.client_payload).toMatchObject({ from: 'player', message: 'the reject button is too small', game: 'avalon', rating: 'down' });
+  expect(JSON.stringify(d.body)).not.toContain('example.com');
+});
+
+test('player forwarding stops at the daily cap, and can be switched off', async () => {
+  process.env.FACTORY_PLAYER_EVENTS_PER_DAY = '2';
+  for (let i = 0; i < 4; i++) await factory.forwardFeedback({ message: `idea ${i}` });
+  expect(calls.filter(c => c.url.endsWith('/dispatches'))).toHaveLength(2);
+  calls.length = 0;
+  factory._sent.count = 0;
+  process.env.FACTORY_PLAYER_FEEDBACK = 'off';
+  expect(await factory.forwardFeedback({ message: 'hi there' })).toMatchObject({ skipped: 'off' });
+  expect(calls).toHaveLength(0);
+});
+
+test('a GitHub outage never fails the player send', async () => {
+  global.fetch = async () => { throw new Error('down'); };
+  const res = await req('POST', '/api/feedback', { pw: null, body: { message: 'works anyway' } });
+  expect(res.status).toBe(200);
 });
 
 test('refuses an empty idea, and says so when the token is missing', async () => {
@@ -83,18 +116,26 @@ test('refuses an empty idea, and says so when the token is missing', async () =>
 test('lists ideas with a plain status', async () => {
   const res = await req('GET', '/api/admin/ideas');
   expect(res.json.ideas.map(i => [i.number, i.title, i.status])).toEqual([
+    [4, 'Fix the Mars question', 'Waiting for you'],
     [3, 'Bigger buttons', 'Ready for your OK'],
     [2, 'Dark mode', 'Live'],
     [1, 'Nope', 'Discarded'],
   ]);
+  expect(res.json.ideas[0]).toMatchObject({ agent: 'Trivia agent', fromPlayer: true });
+});
+
+test("shows the ingester's log, newest first", async () => {
+  const res = await req('GET', '/api/admin/ingester');
+  expect(res.json).toMatchObject({ ok: true, url: 'log', entries: [{ text: 'second' }, { text: 'first' }] });
 });
 
 test('ship, change and discard post the exact words the workflow listens for', async () => {
   expect((await req('POST', '/api/admin/ideas/7/ship')).status).toBe(200);
   expect((await req('POST', '/api/admin/ideas/7/change', { body: { text: 'make it blue' } })).status).toBe(200);
   expect((await req('POST', '/api/admin/ideas/7/discard')).status).toBe(200);
+  expect((await req('POST', '/api/admin/ideas/7/build')).status).toBe(200);
   const said = calls.filter(c => c.url.endsWith('/issues/7/comments')).map(c => c.body.body);
-  expect(said).toEqual(['ship it', 'change: make it blue', 'discard']);
+  expect(said).toEqual(['ship it', 'change: make it blue', 'discard', 'build it']);
 });
 
 test('will not comment on an issue that is not an idea', async () => {

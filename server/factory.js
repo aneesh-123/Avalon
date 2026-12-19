@@ -1,11 +1,15 @@
-// The "idea factory": the owner types a feature idea on /admin, and it becomes
-// a GitHub issue labelled `factory`. A GitHub Actions workflow
-// (.github/workflows/factory.yml) picks the issue up, has Claude build it on a
-// branch, and posts before/after screenshots back on the issue. The owner then
-// answers with "ship it", "change: …" or "discard" — from here or from GitHub.
+// The software factory's door. Raw feedback (a player's feedback sheet, or the
+// owner's idea box on /admin) is sent to GitHub as a `feedback` event. The
+// ingester (.github/workflows/ingest.yml) reads it, decides which agent in
+// agents/ should handle it, and opens an issue for that agent, which builds it
+// and posts before/after screenshots (.github/workflows/agent-build.yml). The
+// owner then answers "ship it", "change: …", "build it" or "discard", from
+// /admin or from GitHub.
 //
 // This file only talks to the GitHub REST API. It needs two settings:
-//   FACTORY_GITHUB_TOKEN  a fine-grained token for the repo, Issues: read/write
+//   FACTORY_GITHUB_TOKEN  a fine-grained token for the repo with
+//                         Issues: read/write and Contents: read/write (the
+//                         second is what GitHub requires to send an event)
 //   FACTORY_REPO          owner/name, defaults to aneesh-123/Avalon
 // Comments are posted as the token's owner, which is what lets the workflow
 // trust them (it only acts on the repo owner's own words).
@@ -23,7 +27,14 @@ const STATUS = {
   'factory:shipped':  'Live',
   'factory:stuck':    'Stuck',
   'factory:question': 'Needs you',
+  'factory:waiting':  'Waiting for you',
 };
+
+// Players can trigger the ingester, so cap how often per day (it also runs on
+// GitHub's free robots, but nobody should be able to flood it). Owner ideas
+// are never capped.
+const PLAYER_EVENTS_PER_DAY = () => parseInt(process.env.FACTORY_PLAYER_EVENTS_PER_DAY || '40', 10);
+const sent = { day: '', count: 0 };
 
 function repo() { return process.env.FACTORY_REPO || 'aneesh-123/Avalon'; }
 function enabled() { return !!process.env.FACTORY_GITHUB_TOKEN; }
@@ -55,24 +66,36 @@ function clean(text, max) {
   return String(text ?? '').replace(/\r/g, '').trim().slice(0, max);
 }
 
-function titleFor(text) {
-  const first = text.split('\n')[0].replace(/\s+/g, ' ').trim();
-  return first.length > 70 ? first.slice(0, 67).trimEnd() + '…' : first;
+async function dispatch(payload) {
+  await gh('POST', '/dispatches', { event_type: 'feedback', client_payload: payload });
 }
 
+// The owner's idea box. Goes through the ingester like everything else, so
+// it lands with the right agent; marked as the owner's so it always builds.
 async function createIdea({ text, game }) {
   text = clean(text, 4000);
   if (text.length < 5) return { ok: false, error: 'Write a bit more about the idea.' };
   if (!enabled()) return { ok: false, error: 'The idea box is off. Add FACTORY_GITHUB_TOKEN in Render to turn it on.' };
-  const where = GAMES[game] ? `**Game:** ${GAMES[game]}\n\n` : '';
-  // The label is created on first use; GitHub refuses unknown labels on issues.
-  await gh('POST', '/labels', { name: LABEL, color: 'c9a96e', description: 'Idea for Claude to build' }).catch(() => {});
-  const issue = await gh('POST', '/issues', {
-    title: `Idea: ${titleFor(text)}`,
-    body: `${where}${text}\n\n---\n_Sent from the Game Night admin page. Claude will build this and post before and after pictures here._`,
-    labels: [LABEL],
+  await dispatch({ from: 'owner', message: text, game: GAMES[game] ? game : null });
+  return { ok: true };
+}
+
+// A player's feedback, forwarded raw. Never the contact field: that stays in
+// the owner's admin page only. Returns quietly when off or over the cap.
+async function forwardFeedback({ message, rating, game, device }) {
+  if (!enabled() || process.env.FACTORY_PLAYER_FEEDBACK === 'off') return { ok: false, skipped: 'off' };
+  const day = new Date().toISOString().slice(0, 10);
+  if (sent.day !== day) { sent.day = day; sent.count = 0; }
+  if (sent.count >= PLAYER_EVENTS_PER_DAY()) return { ok: false, skipped: 'daily cap' };
+  sent.count++;
+  await dispatch({
+    from: 'player',
+    message: clean(message, 2000),
+    game: GAMES[game] ? game : null,
+    rating: ['up', 'down'].includes(rating) ? rating : null,
+    device: device || null,
   });
-  return { ok: true, number: issue.number, url: issue.html_url };
+  return { ok: true };
 }
 
 function statusOf(issue) {
@@ -83,6 +106,31 @@ function statusOf(issue) {
   return 'Queued';
 }
 
+// "agent:avalon-ui" -> "Avalon UI agent", using the name the ingester wrote
+// into the issue title ("[Avalon UI agent] …") when there is one.
+function agentOf(issue) {
+  const m = /^\[([^\]]+)\]/.exec(issue.title || '');
+  if (m) return m[1];
+  const l = (issue.labels || []).find(x => x.name.startsWith('agent:'));
+  return l ? l.name.slice(6) : null;
+}
+
+// The ingester's own notes: one comment per piece of feedback it read, on
+// the issue labelled `ingester-log`.
+async function ingesterLog() {
+  if (!enabled()) return { ok: false, enabled: false, entries: [] };
+  const [log] = await gh('GET', '/issues?labels=ingester-log&state=all&per_page=1');
+  if (!log) return { ok: true, enabled: true, entries: [] };
+  const n = log.comments || 0;
+  const page = Math.max(1, Math.ceil(n / 30));
+  let comments = await gh('GET', `/issues/${log.number}/comments?per_page=30&page=${page}`);
+  if (comments.length < 10 && page > 1) comments = (await gh('GET', `/issues/${log.number}/comments?per_page=30&page=${page - 1}`)).concat(comments);
+  return {
+    ok: true, enabled: true, url: log.html_url,
+    entries: comments.slice(-12).reverse().map(c => ({ at: c.created_at, text: c.body })),
+  };
+}
+
 async function listIdeas() {
   if (!enabled()) return { ok: false, enabled: false, ideas: [] };
   const issues = await gh('GET', `/issues?labels=${LABEL}&state=all&per_page=15&sort=created&direction=desc`);
@@ -90,8 +138,10 @@ async function listIdeas() {
     ok: true, enabled: true,
     ideas: issues.filter(i => !i.pull_request).map(i => ({
       number: i.number,
-      title: i.title.replace(/^Idea:\s*/, ''),
+      title: i.title.replace(/^(Idea|Feedback):\s*/, '').replace(/^\[[^\]]+\]\s*/, ''),
       status: statusOf(i),
+      agent: agentOf(i),
+      fromPlayer: (i.labels || []).some(l => l.name === 'from-player'),
       url: i.html_url,
       at: i.created_at,
     })),
@@ -105,6 +155,7 @@ async function answer(number, kind, text) {
   if (!enabled()) return { ok: false, error: 'The idea box is off.' };
   let body;
   if (kind === 'ship') body = 'ship it';
+  else if (kind === 'build') body = 'build it';
   else if (kind === 'discard') body = 'discard';
   else if (kind === 'change') {
     text = clean(text, 4000);
@@ -118,4 +169,4 @@ async function answer(number, kind, text) {
   return { ok: true };
 }
 
-module.exports = { createIdea, listIdeas, answer, enabled, _statusOf: statusOf, _titleFor: titleFor };
+module.exports = { createIdea, forwardFeedback, listIdeas, ingesterLog, answer, enabled, _statusOf: statusOf, _sent: sent };
