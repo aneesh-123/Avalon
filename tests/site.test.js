@@ -118,7 +118,7 @@ describe('summarize', () => {
     const s = metrics.summarize(events, [], now, 30);
     expect(s.totals).toMatchObject({ visits: 3, visitors: 2, visitorsToday: 2, gamesStarted: 1, gamesFinished: 1 });
     expect(s.daily).toHaveLength(30);
-    expect(s.daily[29]).toEqual({ day: '2026-10-05', visits: 3, visitors: 2, started: 1, finished: 1 });
+    expect(s.daily[29]).toEqual({ day: '2026-10-05', visits: 3, visitors: 2, started: 1, finished: 1, players: 6 });
     expect(s.games.avalon).toEqual({ started: 1, finished: 1, players: 6 });
     expect(s.sources[0]).toEqual(['direct', 2]);
   });
