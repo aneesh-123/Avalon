@@ -114,8 +114,8 @@
     .grp { display: flex; align-items: center; gap: 8px; font-size: 1.1rem; color: #fff3d6; margin: 20px 0 10px; }
     .grp span { background: #22232c; color: #e8d5a8; border-radius: 999px; padding: 1px 10px; font-size: .9rem; }
     .gate { display: flex; gap: 8px; padding: 0 16px 14px; }
-    .g { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; border-radius: 14px; padding: 10px 6px; font: inherit; font-weight: 800; font-size: .92rem; cursor: pointer; border: 2px solid; }
-    .g span { font-size: 1.6rem; line-height: 1; }
+    .g { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; border-radius: 12px; padding: 10px 4px; font: inherit; font-weight: 800; font-size: .92rem; cursor: pointer; border: 2px solid; }
+    .g span { font-size: 1.2rem; line-height: 1; }
     .g-ship, .g-build { background: #2f6b3a; border-color: #5fd38a; color: #e9ffe9; }
     .g-change { background: #15171f; border-color: #c9a96e88; color: #f0dfb8; }
     .g-discard { background: #15171f; border-color: #a5483a; color: #ffb4a6; }
@@ -124,7 +124,8 @@
     .change-box { padding: 0 16px 14px; }
     .chev { margin-left: auto; flex: none; color: #c9a96e; font-size: 1.3rem; transition: transform .2s; }
     .entry.open .chev { transform: rotate(90deg); }
-    .flow { display: none; padding: 0 16px 16px; border-top: 1.5px solid #c9a96e22; }
+    .flow { display: none; padding: 12px 16px 16px; border-top: 1.5px solid #c9a96e22; }
+    .flow .one { margin-top: 0; }
     .entry.open .flow { display: block; }
     .step { display: flex; gap: 10px; align-items: flex-end; margin: 12px 0 0; }
     .step.me { flex-direction: row-reverse; }
@@ -328,7 +329,7 @@
     }
 
     function flow(r) {
-      const S = [];
+      const S = [`${r.ask ? `<div class="one">${esc(r.ask)}</div>` : ''}<div class="meta"><span class="pill ${r.stage}">${PILL[r.stage] || esc(r.status)}</span><span class="when">${r.from === 'owner' ? '👑 You' : '👥 A player'} · ${ago(r.at)}</span></div>`];
       const words = said[r.number];
       S.push(step('players', words ? `<span class="q">“${esc(words)}”</span>` : (r.from === 'owner' ? 'Your idea 💡' : 'New feedback 💬')));
       S.push(step('ingester', 'Real idea. Builder, this one’s yours 👉'));
@@ -347,7 +348,7 @@
     const GATED = ['review', 'waiting', 'stuck'], DONE = ['live', 'dropped'];
     function gate(r) {
       const acts = {
-        review: [['ship', '✓', 'Approve'], ['change', '↻', 'Another round'], ['discard', '✕', 'Reject']],
+        review: [['ship', '✓', 'Approve'], ['change', '↻', 'Redo'], ['discard', '✕', 'Reject']],
         waiting: [['build', '✓', 'Build it'], ['discard', '✕', 'Reject']],
         stuck: [['change', '↻', 'Reply'], ['discard', '✕', 'Reject']],
       }[r.stage];
@@ -358,11 +359,7 @@
       return `
         <div class="entry ${GATED.includes(r.stage) ? 'hot' : ''} ${open.has(r.number) ? 'open' : ''}" data-n="${r.number}">
           <button class="head" data-toggle>
-            <div style="flex:1">
-              <div class="t">${esc(r.title)}</div>
-              ${r.ask ? `<div class="one">${esc(r.ask)}</div>` : ''}
-              <div class="meta"><span class="pill ${r.stage}">${PILL[r.stage] || esc(r.status)}</span><span class="when">${r.from === 'owner' ? '👑 You' : '👥 A player'} · ${ago(r.at)}</span></div>
-            </div>
+            <div style="flex:1"><div class="t">${esc(r.title)}</div></div>
             <span class="chev">›</span>
           </button>
           ${gate(r)}
