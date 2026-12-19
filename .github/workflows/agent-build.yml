@@ -159,6 +159,15 @@ jobs:
             change, change no code: put your question or reason in
             .factory/summary.md and stop.
 
+      - name: Restore git access
+        # The Claude action points origin at its own app token and removes
+        # checkout's credentials; that token is revoked when the action ends,
+        # so later pushes need this job's own token again.
+        if: always()
+        run: |
+          git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git config --local --unset-all "credential.https://github.com.helper" || true
+
       - name: Check nothing secret got into the change
         run: |
           git add -A -- . ':!.factory'
