@@ -596,3 +596,47 @@ body.rt-avalon .back-btn { color: #f0d58f; border-color: #c9a96e88; }
 /* One row of header buttons */
 body.rt-avalon .meta-right-btns { flex-wrap: nowrap; gap: 5px; }
 body.rt-avalon .meta-order-btn { font-size: .68rem; padding: 8px 7px; letter-spacing: .5px; white-space: nowrap; }
+
+/* ── First-time pass (2026-12-19): fewer things on screen at once ── */
+
+/* Create screen: name + Create Room, with the full editor behind one link. */
+.quick-create { margin-top: 18px; }
+.quick-create .section-label { margin-top: 0; }
+.quick-customise-link {
+  display: block; margin: 16px auto 0; padding: 10px 14px;
+  background: none; border: none; cursor: pointer;
+  font-family: 'Crimson Text', Georgia, serif; font-size: 1.05rem; font-weight: 600;
+  color: #f0d58f; text-decoration: underline; text-underline-offset: 4px;
+}
+
+/* Game header: three buttons instead of five, bigger and easier to hit. */
+body.rt-avalon .meta-order-btn { font-size: .85rem; padding: 9px 12px; }
+body.rt-avalon .meta-order-btn.meta-more { font-size: 1.2rem; line-height: 1; padding: 6px 14px; }
+
+.game-more-menu {
+  position: fixed; top: 110px; right: 16px; z-index: 600;
+  display: flex; flex-direction: column; min-width: 220px;
+  background: linear-gradient(180deg, #1a1408 0%, #0f0b05 100%);
+  border: 1px solid #c9a96e88; border-radius: 10px;
+  box-shadow: 0 10px 36px #000; overflow: hidden; animation: slideUp 0.15s ease;
+}
+.gmm-item {
+  background: none; border: none; border-bottom: 1px solid #c9a96e22;
+  padding: 15px 18px; text-align: left; cursor: pointer;
+  font-family: 'Crimson Text', Georgia, serif; font-size: 1.1rem; font-weight: 700;
+  color: #f3e7c9;
+}
+.gmm-item:last-child { border-bottom: none; }
+.gmm-item:active { background: #c9a96e22; }
+.gmm-leave { color: #ff9a8a; }
+.gmm-leave.armed { background: #5a1a1a; color: #fff; }
+
+/* Lobby: the no-phone option is a plain link under the players, not a
+   third big box above them. */
+.seat-add-link {
+  display: block; margin: 6px auto 0; padding: 10px 14px;
+  background: none; border: none; cursor: pointer;
+  font-family: 'Crimson Text', Georgia, serif; font-size: 1.02rem; font-weight: 600;
+  color: #f0d58f; text-decoration: underline; text-underline-offset: 4px;
+}
+#game-status:empty, body.rt-avalon #game-status:empty { display: none; }

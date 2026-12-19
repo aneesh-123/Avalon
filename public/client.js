@@ -263,8 +263,19 @@ document.getElementById('btn-create').addEventListener('click', () => {
   activeToggles.clear();
   setPlayerCount(5);
   for (let i = 2; i <= 4; i++) document.getElementById(`create-section-${i}`).style.display = 'none';
+  setQuickPath(true);
+  document.getElementById('quick-create-error').textContent = '';
   showScreen('create');
 });
+
+// The quick path (name + Create Room) and the full editor share this screen.
+// Opening the editor hides the quick path so there's only one name box and
+// one button to press.
+function setQuickPath(on) {
+  document.getElementById('quick-create').style.display = on ? '' : 'none';
+  document.getElementById('quick-start-btn').style.display = on ? '' : 'none';
+  document.getElementById('pc-confirm-btn').style.display = on ? '' : 'none';
+}
 document.getElementById('btn-join-screen').addEventListener('click', () => { document.getElementById('join-error').textContent = ''; showScreen('join'); });
 
 // ── Step 1: player count ──
@@ -287,6 +298,9 @@ function setPlayerCount(n) {
 document.getElementById('pc-minus').addEventListener('click', () => { if (playerCount > 5) setPlayerCount(playerCount - 1); });
 document.getElementById('pc-plus').addEventListener('click',  () => setPlayerCount(playerCount + 1));
 document.getElementById('pc-confirm-btn').addEventListener('click', () => {
+  const quickName = document.getElementById('quick-name-input').value.trim();
+  if (quickName) document.getElementById('create-name-input').value = quickName;
+  setQuickPath(false);
   evilCount = defaultEvilCount(playerCount);
   renderSplitStep();
   revealSection(2);
@@ -347,7 +361,15 @@ function recHint(id, text, isDefault, onReset) {
   el.querySelector('.rec-reset')?.addEventListener('click', onReset);
 }
 
+// One tap: the rulebook's setup for this many players, then straight to the
+// lobby. Lady of the Lake, Night Round and turn order keep their defaults (off,
+// off, random), the same as a host who never opened those settings.
 document.getElementById('quick-start-btn').addEventListener('click', () => {
+  const nameEl = document.getElementById('quick-name-input');
+  const name = nameEl.value.trim();
+  const err = document.getElementById('quick-create-error');
+  if (!name) { err.textContent = 'Type your name first.'; nameEl.focus(); return; }
+  err.textContent = '';
   evilCount = defaultEvilCount(playerCount);
   activeToggles.clear();
   recommendedRoles(playerCount).forEach(r => activeToggles.add(r));
@@ -355,10 +377,11 @@ document.getElementById('quick-start-btn').addEventListener('click', () => {
   renderSplitStep();
   renderRoleLists();
   initCampaigns();
-  // Show every section so the choices stay editable, then jump to the end.
-  for (let i = 2; i <= 4; i++) document.getElementById(`create-section-${i}`).style.display = '';
-  setTimeout(() => document.getElementById('create-section-4')
-    ?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+  document.getElementById('lotl-checkbox').checked = false;
+  document.getElementById('night-round-checkbox').checked = false;
+  document.getElementById('order-mode-random').checked = true;
+  document.getElementById('create-name-input').value = name;
+  document.getElementById('create-submit-btn').click();
 });
 
 // ── Step 2: Good vs Evil split ──
@@ -657,8 +680,7 @@ function openSetupEditor(state) {
   // Name and turn order belong to creating a room, not editing one.
   document.getElementById('create-name-input').closest('#screen-create')
     ?.querySelectorAll('.editor-hide').forEach(el => { el.style.display = 'none'; });
-  document.getElementById('quick-start-btn').style.display = 'none';
-  document.getElementById('pc-confirm-btn').style.display = 'none';
+  setQuickPath(false);
   document.getElementById('create-submit-btn').textContent = 'Save settings';
   document.getElementById('create-back-btn').dataset.back = 'lobby';
 
@@ -670,8 +692,7 @@ function closeSetupEditor() {
   if (!editingSetup) return;
   editingSetup = false;
   document.querySelectorAll('#screen-create .editor-hide').forEach(el => { el.style.display = ''; });
-  document.getElementById('quick-start-btn').style.display = '';
-  document.getElementById('pc-confirm-btn').style.display = '';
+  setQuickPath(true);
   document.getElementById('create-submit-btn').textContent = 'Create Room →';
   document.getElementById('create-back-btn').dataset.back = 'home';
 }
@@ -1198,32 +1219,6 @@ socket.on('phase-update', state => {
   if (onGame) renderGame(state);
 });
 
-// Two-tap confirm so "Leave game" can't be triggered by an accidental tap.
-// Lives in the status bar now that the pause overlay — its only previous home —
-// is gone.
-function wireLeaveButton(btn) {
-  if (!btn || btn.dataset.wired) return;
-  btn.dataset.wired = '1';
-  let armed = false;
-  let revertTimer = null;
-  btn.addEventListener('click', () => {
-    if (!armed) {
-      armed = true;
-      btn.textContent = 'Tap again to confirm leaving';
-      btn.classList.add('armed');
-      revertTimer = setTimeout(() => {
-        armed = false;
-        btn.textContent = 'Leave game';
-        btn.classList.remove('armed');
-      }, 3000);
-      return;
-    }
-    clearTimeout(revertTimer);
-    socket.emit('leave-game');
-    clearSession();
-    location.reload();
-  });
-}
 
 // Absence no longer takes over the screen. The old full-screen pause overlay
 // interrupted everyone and pushed the table into nagging whoever dropped; the
@@ -1368,27 +1363,62 @@ function renderGameMeta(state) {
             : rejections > 0 ? `<span class="meta-reject">⚠ ${rejections}/5 rejections</span>` : ''}
      </div>
      <div class="meta-right-btns">
-       <button class="meta-order-btn" id="show-role-btn" title="My role">Role</button>
-       <button class="meta-order-btn" id="show-roles-ref-btn" title="Roles in game">📜 Roles</button>
-       <button class="meta-order-btn" id="show-order-btn" title="Leader rotation">👑 Order</button>
+       <button class="meta-order-btn" id="show-role-btn" title="My role">My role</button>
        <button class="meta-order-btn" id="show-ask-btn" title="Ask a rules question">💬 Ask</button>
-       ${RT ? `<button class="meta-order-btn meta-sound" id="rt-sound-btn" title="Sound on or off">${RT.sound.on ? '🔔' : '🔕'}</button>` : ''}
+       <button class="meta-order-btn meta-more" id="show-more-btn" title="More" aria-label="More">⋯</button>
      </div>`;
-  document.getElementById('rt-sound-btn')?.addEventListener('click', e => {
-    e.stopPropagation();
-    e.currentTarget.textContent = RT.sound.toggle() ? '🔔' : '🔕';
-  });
   document.getElementById('show-role-btn')?.addEventListener('click', e => {
     e.stopPropagation();
     showRoleOverlay();
   });
-  document.getElementById('show-roles-ref-btn')?.addEventListener('click', e => {
+  document.getElementById('show-more-btn')?.addEventListener('click', e => {
     e.stopPropagation();
-    showRolesRefPopup(state);
+    showGameMoreMenu();
   });
-  document.getElementById('show-order-btn')?.addEventListener('click', e => {
+}
+
+// "⋯" holds what a first-time player doesn't need on screen every turn:
+// the roles list, leader order, sound, the shot clock and Leave. Built from
+// the latest state each time it opens, so it's never stale.
+function showGameMoreMenu() {
+  const state = lastGameState;
+  const existing = document.getElementById('game-more-menu');
+  if (existing) { existing.remove(); return; }
+  if (!state) return;
+  const RT = window.RoundTable;
+  const sc = state.shotClock || {};
+  const clockable = (state.phase === 'team-select' || state.phase === 'team-vote') && !sc.deadline;
+  const clockMine = (sc.votes || []).includes(socket.id);
+  const menu = document.createElement('div');
+  menu.id = 'game-more-menu';
+  menu.className = 'game-more-menu';
+  menu.innerHTML = `
+    <button class="gmm-item" data-act="roles">📜 Roles in this game</button>
+    <button class="gmm-item" data-act="order">👑 Who leads next</button>
+    ${clockable ? `<button class="gmm-item" data-act="clock">⏱ ${clockMine ? 'Clock called ✓' : 'Call the clock'}</button>` : ''}
+    ${RT ? `<button class="gmm-item" data-act="sound">${RT.sound.on ? '🔔 Sound on' : '🔕 Sound off'}</button>` : ''}
+    <button class="gmm-item gmm-leave" data-act="leave">Leave game</button>`;
+  document.body.appendChild(menu);
+  const close = () => { menu.remove(); document.removeEventListener('click', outside); };
+  const outside = e => { if (!menu.contains(e.target)) close(); };
+  setTimeout(() => document.addEventListener('click', outside), 0);
+  menu.addEventListener('click', e => {
+    const item = e.target.closest('.gmm-item');
+    const act = item?.dataset.act;
+    if (!act) return;
     e.stopPropagation();
-    showLeaderOrderPopup(state);
+    // Leaving takes two taps, as it always has, so a stray tap can't do it.
+    if (act === 'leave' && !item.classList.contains('armed')) {
+      item.classList.add('armed');
+      item.textContent = 'Tap again to leave';
+      return;
+    }
+    close();
+    if (act === 'roles') showRolesRefPopup(state);
+    else if (act === 'order') showLeaderOrderPopup(state);
+    else if (act === 'clock') socket.emit('call-clock');
+    else if (act === 'sound') RT?.sound.toggle();
+    else if (act === 'leave') { socket.emit('leave-game'); clearSession(); location.reload(); }
   });
 }
 
@@ -1458,7 +1488,9 @@ function renderStatus(state) {
           <span class="gs-clock-label">Shot clock</span>
           <span class="gs-clock-time" id="gs-clock-time">${left}s</span>
         </div>`);
-    } else {
+    } else if (sc.votes.length) {
+      // Once someone calls the clock it shows for everyone, so others can
+      // join in. Before that it lives in the ⋯ menu.
       const mine = sc.votes.includes(socket.id);
       parts.push(`<div class="gs-clock">
           <button class="gs-clock-btn${mine ? ' is-on' : ''}" id="gs-call-clock">
@@ -1469,11 +1501,10 @@ function renderStatus(state) {
     }
   }
 
-  parts.push(`<button class="gs-leave" id="gs-leave-btn">Leave game</button>`);
+  // Leave lives in the ⋯ menu in the header.
   el.innerHTML = parts.join('');
 
   document.getElementById('gs-call-clock')?.addEventListener('click', () => socket.emit('call-clock'));
-  wireLeaveButton(document.getElementById('gs-leave-btn'));
 
   clearInterval(clockTicker);
   if (sc.deadline) {

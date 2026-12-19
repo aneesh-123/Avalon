@@ -602,3 +602,20 @@ Header buttons fit on one row.
 
 **Rejected:** Dropping the decorative fonts entirely. Cinzel stays for titles, where
 it is large enough to read; only the small and italic text changed.
+
+## 2026-12-19 — First-time pass: less on screen at once
+
+**Change:** Aneesh asked for less clutter for people playing for the first time.
+- **Create screen.** Player count, the rulebook card, your name, **Create Room**. One
+  tap uses the recommended setup (same roles Quick start picked). The full editor
+  (good/evil split, roles, Lady of the Lake, Night Round, campaign table, turn order)
+  is behind a "Change roles & rules" link. Before, Quick start opened all of it.
+- **Game header.** Five small buttons became three bigger ones: My role, Ask, ⋯.
+  ⋯ holds Roles in this game, Who leads next, Call the clock, Sound, Leave game
+  (still two taps). The status bar no longer shows Call the clock / Leave every
+  turn; the clock row appears for everyone once someone calls it.
+- **Lobby.** "Someone without a phone?" moved from a third big box above the table
+  to a plain link under the player list.
+
+**Left alone:** the rulebook setup card on the create screen (Aneesh asked for it),
+the Tutorial and Ask buttons on the home screen, game rules.

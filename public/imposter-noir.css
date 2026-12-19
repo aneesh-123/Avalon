@@ -522,3 +522,17 @@ body.imp-noir .split-value { min-width: 40px; text-align: center; }
 
 /* A private card: nothing from the screen behind may show through. */
 body.imp-noir #imp-role-overlay, body.imp-noir .imp-overlay { background: #05070a; }
+
+/* ── First-time pass (2026-12-19): one create screen, extras folded away ── */
+.imp-more-toggle {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+  width: 100%; margin: 22px 0 6px; padding: 14px 16px; cursor: pointer;
+  background: #ffffff08; border: 1px solid #ffffff33; border-radius: 10px;
+  font-family: 'Barlow', sans-serif; font-weight: 800; font-size: 1.1rem; color: #fff3d6;
+  text-align: left; position: relative;
+}
+.imp-more-toggle::after { content: '▼'; position: absolute; right: 16px; top: 50%; transform: translateY(-50%); font-size: .8rem; color: #ffc94a; }
+.imp-more-toggle.open::after { content: '▲'; }
+.imp-more-sub { font-weight: 600; font-size: .92rem; color: #d8ccb0; }
+#imp-more-body { padding-top: 6px; }
+#imp-create-section-4 { margin-top: 18px; }

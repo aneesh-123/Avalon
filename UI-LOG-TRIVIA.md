@@ -34,3 +34,10 @@ deliberately rejected.
 - **No penalty for wrong answers** in either mode — it is a party game.
 - Rejected for now: sounds (autoplay rules make them unreliable on iOS), a
   separate TV/big-screen view.
+
+## 2026-12-19 — First-time pass: rounds & timing folded away
+
+**Change:** Rounds, questions per round, round style, answer time and "show
+questions on phones" sit behind a "⚙ Rounds & timing" toggle on the New Quiz
+screen. The summary line ("24 questions · about 17 min") stays visible. Defaults
+unchanged.
