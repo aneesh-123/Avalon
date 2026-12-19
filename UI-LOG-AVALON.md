@@ -602,3 +602,10 @@ Header buttons fit on one row.
 
 **Rejected:** Dropping the decorative fonts entirely. Cinzel stays for titles, where
 it is large enough to read; only the small and italic text changed.
+
+## 2026-12-19 — Royal typography, larger text (issue #19)
+
+Avalon screens only: text is a warmer parchment (#efe2bd), headings and the
+status/prompt line use Cinzel in a brighter gold, and main text is bigger
+(status 1.25rem, game content 1.15rem). Layout and gold palette unchanged.
+**Rejected:** a new decorative font (extra download); Cinzel is already loaded.

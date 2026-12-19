@@ -2894,3 +2894,27 @@ body.has-seat-bar { padding-bottom: 60px; }
 #triv-content.triv-settled :is(.triv-intro, .triv-intro-icon, .triv-qcard,
   .triv-host-panel.answering, .triv-buzzer.won, .triv-outcome,
   .triv-choice.revealed.right, .triv-board-row, .triv-podium-step) { animation: none; }
+
+/* ── AVALON: royal typography ─────────────────────────────────────────────
+   Scoped to Avalon's screens only. Regal Cinzel for prompts and status,
+   warmer parchment text, and bigger main text for phones. */
+:is(#screen-home, #screen-create, #screen-join, #screen-lobby, #screen-order-select,
+    #screen-placard, #screen-game, #screen-tutorial) {
+  color: #efe2bd;
+  font-size: 1.08rem;
+}
+:is(#screen-home, #screen-create, #screen-join, #screen-lobby, #screen-order-select,
+    #screen-placard, #screen-game, #screen-tutorial) :is(h1, h2, h3) {
+  font-family: 'Cinzel', serif; color: #d9b873; letter-spacing: 1.5px;
+}
+#screen-game #game-status, #screen-placard .placard-instr, #screen-lobby .lobby-player-name,
+#screen-tutorial .tut-body {
+  font-size: 1.25rem; line-height: 1.4;
+}
+#screen-game #game-status, #screen-placard .placard-instr {
+  font-family: 'Cinzel', serif; font-style: normal; color: #e6cf94; letter-spacing: 0.5px;
+}
+#screen-game #game-content { font-size: 1.15rem; }
+#screen-game :is(.primary-btn, .secondary-btn), #screen-lobby :is(.primary-btn, .secondary-btn) {
+  font-size: 1.05rem;
+}
