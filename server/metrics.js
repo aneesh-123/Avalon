@@ -149,7 +149,7 @@ function summarize(events, feedback, now = Date.now(), days = 30) {
   const daily = {};
   for (let i = days - 1; i >= 0; i--) {
     daily[dayKey(new Date(now - i * DAY).toISOString())] =
-      { visits: 0, visitors: new Set(), started: 0, finished: 0 };
+      { visits: 0, visitors: new Set(), started: 0, finished: 0, players: 0 };
   }
   const games = Object.fromEntries(GAMES.map(g => [g, { started: 0, finished: 0, players: 0 }]));
   const sources = {}, devices = {}, pages = {};
@@ -167,7 +167,7 @@ function summarize(events, feedback, now = Date.now(), days = 30) {
       const g = games[e.game] || (games[e.game] = { started: 0, finished: 0, players: 0 });
       if (e.kind === 'game_start') {
         g.started++; g.players += e.data?.players || 0;
-        if (d) d.started++;
+        if (d) { d.started++; d.players += e.data?.players || 0; }
       } else {
         g.finished++;
         if (d) d.finished++;
@@ -187,7 +187,7 @@ function summarize(events, feedback, now = Date.now(), days = 30) {
       feedback: feedback.length,
     },
     daily: Object.entries(daily).map(([day, d]) =>
-      ({ day, visits: d.visits, visitors: d.visitors.size, started: d.started, finished: d.finished })),
+      ({ day, visits: d.visits, visitors: d.visitors.size, started: d.started, finished: d.finished, players: d.players })),
     games,
     sources: top(sources),
     devices: top(devices),

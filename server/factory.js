@@ -233,6 +233,13 @@ function readResult(comments) {
 }
 
 let floorCache = { at: 0, data: null };
+function firstSentence(body) {
+  const para = String(body || '').split(/\n\s*\n/)[0].replace(/\s+/g, ' ').trim();
+  const m = /^(.{20,}?[.!?])(\s|$)/.exec(para);
+  const s = m ? m[1] : para;
+  return s.length > 140 ? s.slice(0, 137).replace(/\s+\S*$/, '') + '…' : s;
+}
+
 async function floor() {
   if (!process.env.FACTORY_GITHUB_TOKEN) return { ok: false, error: 'Add FACTORY_GITHUB_TOKEN in Render to see the factory.' };
   if (floorCache.data && Date.now() - floorCache.at < 60_000) return floorCache.data;
@@ -256,6 +263,8 @@ async function floor() {
       status, stage: STAGE[status] || 'building',
       from: (i.labels || []).some(l => l.name === 'from-player') ? 'player' : 'owner',
       at: i.created_at, updated: i.updated_at, closedAt: i.closed_at, url: i.html_url,
+      // One line on what the change is for: the ingester's rewritten request (never a player's words).
+      ask: firstSentence(i.body),
       ...readResult(comments),
     };
   }));
