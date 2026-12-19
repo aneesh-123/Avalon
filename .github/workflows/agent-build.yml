@@ -301,3 +301,13 @@ jobs:
           else L=factory:stuck; fi
           gh api -X POST repos/$GITHUB_REPOSITORY/issues/$N/labels -f "labels[]=$L" >/dev/null
 
+      - name: Keep proof of this step
+        if: always()
+        env:
+          HAS_WORK: ${{ steps.save.outputs.has_work }}
+          TESTS_OK: ${{ steps.tests.outputs.ok }}
+        run: |
+          # A picture of the change's story so far, kept on factory-screenshots
+          # for the owner's posts (see FACTORY.md, "Proof"). Never fails the job.
+          if [ "$HAS_WORK" = "1" ] && [ "$TESTS_OK" = "1" ]; then S=ready; elif [ "$HAS_WORK" = "0" ]; then S=question; else S=stuck; fi
+          if [ -f scripts/save-proof.sh ]; then bash scripts/save-proof.sh "$N" "$S"; fi

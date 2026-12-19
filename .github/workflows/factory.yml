@@ -126,6 +126,10 @@ jobs:
           gh api repos/$GITHUB_REPOSITORY/issues/$N/comments -f body="🚀 Shipped. Every test passed and it's merged; the live site updates in a few minutes." >/dev/null
           gh api -X PATCH repos/$GITHUB_REPOSITORY/issues/$N -f state=closed -f state_reason=completed >/dev/null
 
+      - name: Keep proof that it went live
+        if: success() && env.SHIP == 'true'
+        run: bash scripts/save-proof.sh "$N" live
+
       - name: Say if it failed
         if: failure() && env.SHIP == 'true'
         run: |
