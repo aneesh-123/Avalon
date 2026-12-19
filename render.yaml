@@ -20,5 +20,7 @@ services:
         sync: false
       - key: ADMIN_PASSWORD
         sync: false
+      - key: FACTORY_GITHUB_TOKEN   # lets /admin send ideas to GitHub (see FACTORY.md)
+        sync: false
       - key: SITE_URL          # e.g. https://yourdomain.com, used in sitemap.xml
         sync: false

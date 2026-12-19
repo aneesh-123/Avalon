@@ -119,4 +119,20 @@
   document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
 
   window.openFeedback = open;
+
+  // ── Owner's 💡 shortcut ──
+  // Only on a phone where the owner turned it on from /admin; everyone else
+  // never sees it. It opens the password-protected idea box.
+  try {
+    if (localStorage.getItem('gn-admin-idea') === '1' && !document.querySelector('.idea-fab')) {
+      const a = document.createElement('a');
+      a.className = 'idea-fab';
+      a.href = '/admin#idea';
+      a.target = '_blank';
+      a.rel = 'noopener';
+      a.setAttribute('aria-label', 'New idea (owner only)');
+      a.textContent = '💡';
+      document.body.appendChild(a);
+    }
+  } catch { /* storage blocked: no shortcut */ }
 })();

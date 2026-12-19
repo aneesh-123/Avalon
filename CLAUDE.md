@@ -165,4 +165,9 @@ rejected or left alone.
 - `public/site.js` + `public/site.css` are shared by every page: the visit
   beacon, `/?play=<game>` shortcut, and the feedback sheet. Any element with
   `data-feedback` (optionally `="imposter"` etc.) opens it.
+- The **idea factory** (`FACTORY.md`): the owner sends ideas from `/admin`;
+  `.github/workflows/factory.yml` has Claude build each on `factory/issue-N`
+  and merges only on the owner's "ship it". `nightly.yml` checks main and the
+  live site daily. `scripts/site-check.js` (every game in a real browser, plus
+  an optional full bot game) runs in CI too.
 - Hosting is Render via `render.yaml` (always-on web service; Socket.IO needs it).

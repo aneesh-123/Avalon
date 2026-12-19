@@ -102,6 +102,10 @@ function recordVisit({ visitor, page, ref, ua, host }) {
 function observeRoom(room) {
   if (!room || typeof room !== 'object') return;
   const game = room.gameType || 'avalon';
+  // The nightly live-site check plays with bots named NightlyBot-*; leave
+  // those games out of the owner's numbers.
+  const players = room.players || [];
+  if (players.length && players.every(p => /^NightlyBot/.test(p && p.name))) return;
   if (room.state === 'playing') {
     if (!room.metricStarted) {
       room.metricStarted = true;
