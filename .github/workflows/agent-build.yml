@@ -1,0 +1,287 @@
+name: Agent build
+
+# The shared work every agent in agents/ does: build the change asked for in
+# an issue on branch factory/issue-N, run every test, and post phone
+# screenshots before and after, then wait for the owner's "ship it"
+# (factory.yml). Called by the ingester for new requests and by factory.yml for
+# the owner's "change: …", "build it" and "fix it" replies.
+#
+# Which agent: the issue's `agent:<id>` label (set by the ingester), else the
+# fallback agent. Its role and files are in agents/<id>.md.
+
+on:
+  workflow_call:
+    inputs:
+      issue:
+        type: number
+        required: true
+      reply:
+        description: The owner's reply that started this run, if any
+        type: string
+        default: ''
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    concurrency:
+      group: factory-${{ inputs.issue }}
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+      id-token: write
+    env:
+      N: ${{ inputs.issue }}
+      BRANCH: factory/issue-${{ inputs.issue }}
+      GH_TOKEN: ${{ github.token }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Say it's started
+        run: |
+          for l in factory factory:building factory:ready factory:shipping factory:shipped factory:stuck factory:question; do
+            gh api repos/$GITHUB_REPOSITORY/labels -f name="$l" -f color=c9a96e >/dev/null 2>&1 || true
+          done
+          gh api -X POST repos/$GITHUB_REPOSITORY/issues/$N/labels -f 'labels[]=factory' -f 'labels[]=factory:building' >/dev/null
+          for l in factory:ready factory:stuck factory:question; do
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/issues/$N/labels/$(jq -rn --arg l "$l" '$l|@uri')" >/dev/null 2>&1 || true
+          done
+          gh api repos/$GITHUB_REPOSITORY/issues/$N/comments -f body="🔨 The agent is building this now. Pictures in about 15 to 30 minutes. ([progress]($RUN_URL))" >/dev/null
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Check out the idea's branch
+        run: |
+          git config user.name "Idea factory"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code origin "$BRANCH" >/dev/null; then
+            git fetch origin "$BRANCH"
+            git checkout -B "$BRANCH" FETCH_HEAD
+            # Keep it current with main; on a conflict leave it for Claude to sort out.
+            git merge --no-edit origin/main || { git merge --abort; echo "MERGE_CONFLICT=1" >> $GITHUB_ENV; }
+          else
+            git checkout -b "$BRANCH"
+          fi
+
+      - name: Write down the request and pick the agent
+        env:
+          REPLY: ${{ inputs.reply }}
+        run: |
+          mkdir -p .factory
+          gh api repos/$GITHUB_REPOSITORY/issues/$N > /tmp/issue.json
+          AGENT_ID=$(jq -r '[.labels[].name | select(startswith("agent:")) | ltrimstr("agent:")][0] // ""' /tmp/issue.json)
+          node scripts/agents.js --id="$AGENT_ID" > .factory/agent.json
+          echo "AGENT_NAME=$(jq -r .name .factory/agent.json)" >> $GITHUB_ENV
+          echo "AGENT_FILE=$(jq -r .file .factory/agent.json)" >> $GITHUB_ENV
+          FROM_PLAYER=$(jq -r '[.labels[].name] | index("from-player") != null' /tmp/issue.json)
+          {
+            echo "# Issue #$N: $(jq -r .title /tmp/issue.json)"
+            echo
+            if [ "$FROM_PLAYER" = "true" ]; then
+              echo "This came from a player's feedback, rewritten by the ingester. Act on"
+              echo "the request as written."
+              echo
+            fi
+            jq -r .body /tmp/issue.json
+            case "$REPLY" in
+              change:*|fix\ it*)
+                echo
+                echo "## The owner's latest reply (do this now)"
+                echo
+                echo "$REPLY"
+                echo
+                echo "Earlier work on this idea, if any, is already on this branch (git log origin/main..HEAD)." ;;
+            esac
+            if [ -n "$MERGE_CONFLICT" ]; then
+              echo
+              echo "Note: this branch could not be merged with the latest main automatically. Merge origin/main and resolve the conflicts first."
+            fi
+          } > .factory/request.md
+          gh api "repos/$GITHUB_REPOSITORY/issues/$N/comments?per_page=30" \
+            --jq ".[] | select(.user.login == \"$GITHUB_REPOSITORY_OWNER\") | \"- \" + (.body | gsub(\"\\n\"; \" \") | .[0:400])" > .factory/thread.md || true
+          # Only the owner's own replies: on a public repo anyone can comment.
+          gh api -X DELETE "repos/$GITHUB_REPOSITORY/issues/$N/labels/factory%3Awaiting" >/dev/null 2>&1 || true
+
+      - name: Claude builds it
+        uses: anthropics/claude-code-action@v1
+        with:
+          # Use ONE of these two secrets (see FACTORY.md):
+          #   CLAUDE_CODE_OAUTH_TOKEN — your Claude Pro/Max plan, no extra bill
+          #   ANTHROPIC_API_KEY       — pay per use from console.anthropic.com
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude_args: --max-turns 80 --model ${{ vars.FACTORY_MODEL || 'sonnet' }}
+          prompt: |
+            You are the ${{ env.AGENT_NAME }} in this repository's software
+            factory: a party-game website (Avalon, Imposter, Trivia Night,
+            The Council). Your role and the files you own are in
+            ${{ env.AGENT_FILE }}. Read it first.
+
+            The request is in .factory/request.md; the owner's replies so far
+            are in .factory/thread.md. The owner is not a programmer.
+
+            Do this:
+            1. Read CLAUDE.md and follow it (conventions, file regions, tests).
+            2. Make the smallest change that does what was asked. Stay in your
+               own files where you can. Don't change how a game plays unless
+               that is the request. Keep the first-time player's screen simple
+               and readable: few words, big high-contrast text.
+            3. Never delete, skip or weaken a test to make it pass. Add tests
+               for new server behaviour.
+            4. Run `npm test -- --ci --runInBand` and `npm run test:smoke` and
+               fix what fails.
+            5. Write .factory/summary.md for the owner: at most 120 words,
+               plain language, no code or file names. Say what changed, where
+               to see it, and anything you were unsure about or chose for them.
+            6. Write .factory/shots.json: 1 to 4 phone screens that show the
+               change. Format and step types are at the top of
+               scripts/factory-shots.js. The workflow photographs them on main
+               (before) and on this branch (after) with the same steps.
+               Element ids are in public/index.html.
+
+            Rules: don't commit, push or open pull requests (the workflow does
+            that). Don't touch .github/, agents/, secrets, .env, server/db.js
+            or render.yaml, and never print or write any token or environment
+            variable. If the request is unclear, unsafe, or far too big for one
+            change, change no code: put your question or reason in
+            .factory/summary.md and stop.
+
+      - name: Restore git access
+        # The Claude action points origin at its own app token and removes
+        # checkout's credentials; that token is revoked when the action ends,
+        # so later pushes need this job's own token again.
+        if: always()
+        run: |
+          git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git config --local --unset-all "credential.https://github.com.helper" || true
+
+      - name: Check nothing secret got into the change
+        run: |
+          git add -A   # .factory/ is gitignored, so it stays out
+          if git diff --cached | grep -E -q 'sk-ant-[A-Za-z0-9_-]{10,}|ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}'; then
+            echo "A token-shaped string is in the change. Refusing to push it."
+            git reset -q --hard
+            echo "Stopped: the change contained something that looked like a password or token, so nothing was saved." > .factory/summary.md
+          fi
+          git reset -q
+
+      - name: Run the tests
+        id: tests
+        run: |
+          set +e
+          npm test -- --ci --runInBand > /tmp/test.log 2>&1; t=$?
+          npm run test:smoke >> /tmp/test.log 2>&1; s=$?
+          node scripts/site-check.js --serve >> /tmp/test.log 2>&1; b=$?
+          tail -40 /tmp/test.log
+          if [ $t -eq 0 ] && [ $s -eq 0 ] && [ $b -eq 0 ]; then echo "ok=1" >> $GITHUB_OUTPUT; else echo "ok=0" >> $GITHUB_OUTPUT; fi
+
+      - name: Save the work
+        id: save
+        run: |
+          [ -f .factory/summary.md ] || echo "Claude finished without leaving a summary." > .factory/summary.md
+          git add -A   # .factory/ is gitignored, so it stays out
+          if git diff --cached --quiet; then
+            echo "changed=0" >> $GITHUB_OUTPUT
+          else
+            git commit -q -m "Idea #$N: $(head -c 200 .factory/summary.md | head -1)" -m "Built by the idea factory from issue #$N."
+            git push -q origin "$BRANCH"
+            echo "changed=1" >> $GITHUB_OUTPUT
+          fi
+          git log --oneline origin/main..HEAD | head -1 | grep -q . && echo "has_work=1" >> $GITHUB_OUTPUT || echo "has_work=0" >> $GITHUB_OUTPUT
+
+      - name: Before and after pictures
+        if: steps.save.outputs.has_work == '1'
+        run: |
+          [ -f .factory/shots.json ] || echo '[{"name":"game-picker","path":"/"}]' > .factory/shots.json
+          export SUPABASE_URL=http://127.0.0.1:9 SUPABASE_SERVICE_KEY=dummy
+          git worktree add -q /tmp/before origin/main
+          ln -s "$PWD/node_modules" /tmp/before/node_modules
+          (cd /tmp/before && PORT=4001 node server.js > /tmp/before.log 2>&1 &)
+          (PORT=4002 node server.js > /tmp/after.log 2>&1 &)
+          for p in 4001 4002; do for i in $(seq 30); do curl -sf localhost:$p/ping >/dev/null && break; sleep 1; done; done
+          node scripts/factory-shots.js --spec=.factory/shots.json --url=http://127.0.0.1:4001 --out=/tmp/shots --prefix=before
+          node scripts/factory-shots.js --spec=.factory/shots.json --url=http://127.0.0.1:4002 --out=/tmp/shots --prefix=after
+          # Pictures live on their own branch so main never carries them.
+          DIR="issue-$N/run-$GITHUB_RUN_NUMBER"
+          if git ls-remote --exit-code origin factory-screenshots >/dev/null; then
+            git fetch -q origin factory-screenshots
+            git worktree add -q -B factory-screenshots /tmp/pics FETCH_HEAD
+          else
+            git worktree add -q --orphan -b factory-screenshots /tmp/pics
+          fi
+          mkdir -p "/tmp/pics/$DIR" && cp /tmp/shots/*.png "/tmp/pics/$DIR/"
+          (cd /tmp/pics && git add -A && git commit -q -m "Screenshots for idea #$N" && git push -q origin factory-screenshots)
+          echo "PICS_DIR=$DIR" >> $GITHUB_ENV
+
+      - name: Open or update the pull request
+        if: steps.save.outputs.has_work == '1'
+        run: |
+          PR=$(gh api "repos/$GITHUB_REPOSITORY/pulls?head=${GITHUB_REPOSITORY_OWNER}:$BRANCH&state=open" --jq '.[0].number // empty')
+          BODY="$(cat .factory/summary.md)
+
+          Closes #$N. Built by the idea factory. Reply **ship it** on #$N to merge."
+          if [ -z "$PR" ]; then
+            gh api repos/$GITHUB_REPOSITORY/pulls -f head="$BRANCH" -f base=main \
+              -f title="$(gh api repos/$GITHUB_REPOSITORY/issues/$N --jq .title)" -f body="$BODY" >/dev/null
+          else
+            gh api -X PATCH repos/$GITHUB_REPOSITORY/pulls/$PR -f body="$BODY" >/dev/null
+          fi
+
+      - name: Post the result
+        if: always()
+        env:
+          TESTS_OK: ${{ steps.tests.outputs.ok }}
+          HAS_WORK: ${{ steps.save.outputs.has_work }}
+        run: |
+          RAW="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/blob/factory-screenshots"
+          {
+            if [ "$HAS_WORK" = "1" ] && [ "$TESTS_OK" = "1" ]; then
+              echo "## ✅ Ready for your OK ($AGENT_NAME)"
+            elif [ "$HAS_WORK" = "1" ]; then
+              echo "## ⚠️ Built, but some tests fail"
+            elif [ "$HAS_WORK" = "0" ]; then
+              echo "## ❓ Claude needs you"
+            else
+              echo "## 🛑 Something went wrong"
+            fi
+            echo
+            [ -f .factory/summary.md ] && cat .factory/summary.md || echo "The build stopped early. [See what happened]($RUN_URL)."
+            echo
+            if [ -n "$PICS_DIR" ] && ls /tmp/shots/after-*.png >/dev/null 2>&1; then
+              echo "| Before | After |"
+              echo "| --- | --- |"
+              for a in /tmp/shots/after-*.png; do
+                f=$(basename "$a"); b="before-${f#after-}"
+                echo "| <img src=\"$RAW/$PICS_DIR/$b?raw=true\" width=\"260\"> | <img src=\"$RAW/$PICS_DIR/$f?raw=true\" width=\"260\"> |"
+              done
+              echo
+            fi
+            if [ "$HAS_WORK" = "1" ]; then
+              [ "$TESTS_OK" = "1" ] && echo "All tests pass, including a real-browser check of every game." \
+                || echo "Some tests fail. [Details]($RUN_URL). Reply **change: fix the failing tests** to have Claude try again."
+              echo
+              echo "**Reply \`ship it\`** to put it live, **\`change: …\`** to ask for changes, or **\`discard\`** to drop it. You can also use the buttons on your admin page."
+            else
+              echo "Reply **change: …** with an answer and Claude will pick it up again."
+            fi
+          } > /tmp/comment.md
+          gh api repos/$GITHUB_REPOSITORY/issues/$N/comments -F body=@/tmp/comment.md >/dev/null
+          gh api -X DELETE "repos/$GITHUB_REPOSITORY/issues/$N/labels/factory%3Abuilding" >/dev/null 2>&1 || true
+          if [ "$HAS_WORK" = "1" ] && [ "$TESTS_OK" = "1" ]; then L=factory:ready
+          elif [ "$HAS_WORK" = "0" ]; then L=factory:question
+          else L=factory:stuck; fi
+          gh api -X POST repos/$GITHUB_REPOSITORY/issues/$N/labels -f "labels[]=$L" >/dev/null
+

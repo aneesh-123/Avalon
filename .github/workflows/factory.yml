@@ -1,0 +1,121 @@
+name: Idea factory
+
+# The owner's replies on a request (from GitHub or the /admin buttons).
+# New requests come in through the ingester (ingest.yml), not here.
+#   build  — "change: …", "build it" or "fix it": the agent (agent-build.yml)
+#            builds or revises it and posts new before/after pictures.
+#   ship   — "ship it": tests run again and, if green, the
+#            change is merged to main (Render then redeploys the live site).
+#            "discard" closes it.
+#
+# Only the owner's own comments start anything here. See FACTORY.md.
+
+on:
+  issues:
+    types: [labeled]
+  issue_comment:
+    types: [created]
+
+jobs:
+  build:
+    # The owner's "change: …" or "build it" on a request, "fix it" on a nightly
+    # failure, or the owner adding the `factory` label to any issue by hand.
+    if: >-
+      github.event.sender.login == github.repository_owner && !github.event.issue.pull_request && (
+        (github.event_name == 'issues' && github.event.label.name == 'factory') ||
+        (github.event_name == 'issue_comment' && contains(github.event.issue.labels.*.name, 'factory') &&
+          (startsWith(github.event.comment.body, 'change:') || startsWith(github.event.comment.body, 'build it'))) ||
+        (github.event_name == 'issue_comment' && contains(github.event.issue.labels.*.name, 'nightly-failure') && startsWith(github.event.comment.body, 'fix it'))
+      )
+    uses: ./.github/workflows/agent-build.yml
+    with:
+      issue: ${{ github.event.issue.number }}
+      reply: ${{ github.event.comment.body || '' }}
+    secrets: inherit
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+      id-token: write
+
+  ship:
+    if: >-
+      github.event_name == 'issue_comment' && github.event.sender.login == github.repository_owner &&
+      !github.event.issue.pull_request && contains(github.event.issue.labels.*.name, 'factory') &&
+      (startsWith(github.event.comment.body, 'ship it') || startsWith(github.event.comment.body, 'discard'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    concurrency:
+      group: factory-${{ github.event.issue.number }}
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    env:
+      N: ${{ github.event.issue.number }}
+      BRANCH: factory/issue-${{ github.event.issue.number }}
+      GH_TOKEN: ${{ github.token }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      SHIP: ${{ startsWith(github.event.comment.body, 'ship it') }}
+    steps:
+      - name: Find the pull request
+        run: |
+          PR=$(gh api "repos/$GITHUB_REPOSITORY/pulls?head=${GITHUB_REPOSITORY_OWNER}:$BRANCH&state=open" --jq '.[0].number // empty')
+          if [ -z "$PR" ]; then
+            if [ "$SHIP" != "true" ]; then
+              gh api -X PATCH repos/$GITHUB_REPOSITORY/issues/$N -f state=closed -f state_reason=not_planned >/dev/null
+              exit 0
+            fi
+            gh api repos/$GITHUB_REPOSITORY/issues/$N/comments -f body="There's nothing to ship yet for this idea." >/dev/null
+            exit 1
+          fi
+          echo "PR=$PR" >> $GITHUB_ENV
+
+      - name: Discard
+        if: env.SHIP != 'true' && env.PR != ''
+        run: |
+          gh api -X PATCH repos/$GITHUB_REPOSITORY/pulls/$PR -f state=closed >/dev/null
+          gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$BRANCH" >/dev/null || true
+          gh api repos/$GITHUB_REPOSITORY/issues/$N/comments -f body="🗑️ Dropped. Nothing changed on the live site." >/dev/null
+          gh api -X PATCH repos/$GITHUB_REPOSITORY/issues/$N -f state=closed -f state_reason=not_planned >/dev/null
+
+      - uses: actions/checkout@v4
+        if: env.SHIP == 'true'
+        with:
+          ref: ${{ env.BRANCH }}
+
+      - uses: actions/setup-node@v4
+        if: env.SHIP == 'true'
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Run every test one last time
+        if: env.SHIP == 'true'
+        run: |
+          gh api -X POST repos/$GITHUB_REPOSITORY/issues/$N/labels -f 'labels[]=factory:shipping' >/dev/null
+          gh api repos/$GITHUB_REPOSITORY/issues/$N/comments -f body="🧪 Running every test before it goes live. ([progress]($RUN_URL))" >/dev/null
+          npm ci
+          npx playwright install --with-deps chromium
+          npm test -- --ci --runInBand
+          SUPABASE_URL=http://127.0.0.1:9 SUPABASE_SERVICE_KEY=dummy npm run test:smoke
+          node scripts/site-check.js --serve --full-game
+
+      - name: Merge to main
+        if: env.SHIP == 'true'
+        run: |
+          gh api -X PUT repos/$GITHUB_REPOSITORY/pulls/$PR/merge -f merge_method=squash >/dev/null
+          gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$BRANCH" >/dev/null || true
+          gh api -X DELETE "repos/$GITHUB_REPOSITORY/issues/$N/labels/factory%3Ashipping" >/dev/null 2>&1 || true
+          gh api -X DELETE "repos/$GITHUB_REPOSITORY/issues/$N/labels/factory%3Aready" >/dev/null 2>&1 || true
+          gh api -X POST repos/$GITHUB_REPOSITORY/issues/$N/labels -f 'labels[]=factory:shipped' >/dev/null
+          gh api repos/$GITHUB_REPOSITORY/issues/$N/comments -f body="🚀 Shipped. Every test passed and it's merged; the live site updates in a few minutes." >/dev/null
+          gh api -X PATCH repos/$GITHUB_REPOSITORY/issues/$N -f state=closed -f state_reason=completed >/dev/null
+
+      - name: Say if it failed
+        if: failure() && env.SHIP == 'true'
+        run: |
+          gh api -X DELETE "repos/$GITHUB_REPOSITORY/issues/$N/labels/factory%3Ashipping" >/dev/null 2>&1 || true
+          gh api -X POST repos/$GITHUB_REPOSITORY/issues/$N/labels -f 'labels[]=factory:stuck' >/dev/null
+          gh api repos/$GITHUB_REPOSITORY/issues/$N/comments -f body="🛑 Not shipped: a test failed or it couldn't merge cleanly, so the live site is unchanged. [Details]($RUN_URL). Reply **change: fix it** and Claude will sort it out, then ship again." >/dev/null
