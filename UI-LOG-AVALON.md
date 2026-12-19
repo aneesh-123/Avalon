@@ -625,3 +625,5 @@ status/prompt line use Cinzel in a brighter gold, and main text is bigger
 
 **Left alone:** the rulebook setup card on the create screen (Aneesh asked for it),
 the Tutorial and Ask buttons on the home screen, game rules.
+
+- Idea #19 follow-up: owner couldn't see the first change. Raised base text to 1.3rem, status line to 1.5rem bold, brighter parchment `#fff3cf`, bold gold headings `#f2d58a` with a soft glow. Gold palette and layout unchanged.

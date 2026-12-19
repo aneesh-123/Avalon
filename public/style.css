@@ -2918,3 +2918,32 @@ body.has-seat-bar { padding-bottom: 60px; }
 #screen-game :is(.primary-btn, .secondary-btn), #screen-lobby :is(.primary-btn, .secondary-btn) {
   font-size: 1.05rem;
 }
+
+/* ── AVALON: royal typography, stronger pass (idea #19 follow-up) ──────────
+   Clearly bigger text, a bright parchment colour, and bold Cinzel headings
+   with a soft gold glow. Avalon screens only. */
+:is(#screen-home, #screen-create, #screen-join, #screen-lobby, #screen-order-select,
+    #screen-placard, #screen-game, #screen-tutorial) {
+  color: #fff3cf;
+  font-size: 1.3rem;
+}
+:is(#screen-home, #screen-create, #screen-join, #screen-lobby, #screen-order-select,
+    #screen-placard, #screen-game, #screen-tutorial) :is(h1, h2, h3) {
+  font-weight: 700; color: #f2d58a; letter-spacing: 2px;
+  text-shadow: 0 0 14px #c9a96e55, 0 1px 0 #000;
+}
+:is(#screen-home, #screen-create, #screen-join, #screen-lobby, #screen-order-select,
+    #screen-placard, #screen-game, #screen-tutorial) :is(p, li, label) {
+  font-size: 1.2rem; line-height: 1.45;
+}
+#screen-game #game-status, #screen-placard .placard-instr {
+  font-size: 1.5rem; font-weight: 700; color: #f8e3a0; line-height: 1.35;
+  text-shadow: 0 0 12px #c9a96e44, 0 1px 0 #000;
+}
+#screen-lobby .lobby-player-name, #screen-tutorial .tut-body {
+  font-size: 1.45rem; color: #fff3cf;
+}
+#screen-game #game-content { font-size: 1.35rem; }
+#screen-game :is(.primary-btn, .secondary-btn), #screen-lobby :is(.primary-btn, .secondary-btn) {
+  font-size: 1.2rem; font-weight: 700;
+}
