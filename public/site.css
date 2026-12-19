@@ -128,3 +128,18 @@ a.lp-play-again { margin: 22px 0 8px; font-size: 1.15rem; }
 }
 .lp-more a:hover { background: #c9a96e1a; }
 .lp-foot .fb-open { margin: 0 0 14px; }
+
+/* Owner-only 💡 shortcut to the idea box (shown only where /admin turned it on). */
+.idea-fab {
+  position: fixed; left: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 900;
+  width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center;
+  background: #11131c; border: 1.5px solid #c9a96e88; font-size: 1.3rem; text-decoration: none;
+  box-shadow: 0 4px 14px #00000080;
+}
+
+/* Speak-your-feedback button (shown only where the browser supports it). */
+.fb-mic {
+  display: block; width: 100%; margin: -2px 0 10px; padding: 10px; border-radius: 10px;
+  background: #15171f; color: #f0dfb8; border: 1px solid #c9a96e55; font: inherit; font-weight: 700; cursor: pointer;
+}
+.fb-mic.on { background: #7a2e22; color: #fff; border-color: #7a2e22; }

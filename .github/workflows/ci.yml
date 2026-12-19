@@ -45,3 +45,10 @@ jobs:
           # exactly the "no database" path we want to prove still boots.
           SUPABASE_URL: http://127.0.0.1:9
           SUPABASE_SERVICE_KEY: ci-dummy-key
+
+      - name: Open every game in a real browser
+        # The only check that runs the client code itself: fails on any
+        # JavaScript error on the picker or a game's home screen.
+        run: |
+          npx playwright install --with-deps chromium
+          node scripts/site-check.js --serve

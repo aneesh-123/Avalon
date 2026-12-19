@@ -1,0 +1,81 @@
+name: Nightly check
+
+# Once a day, for free (GitHub Actions minutes are free on a public repo):
+#   tests — the whole test suite on main, plus a full bot game in a browser.
+#   live  — opens the LIVE site (repo variable LIVE_URL), opens every game and
+#           plays one whole Avalon game with bots. Bots are named NightlyBot-*
+#           and are left out of the admin page's numbers.
+# If anything fails, it opens an issue (so GitHub notifies the owner). Reply
+# "fix it" on that issue and the idea factory sends Claude to fix it. Claude
+# never runs here on its own.
+
+on:
+  schedule:
+    - cron: '0 13 * * *'     # 13:00 UTC, early morning in the US
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm test -- --ci --runInBand
+      - run: npm run test:smoke
+      - name: Every game in a browser, plus a full bot game
+        run: |
+          npx playwright install --with-deps chromium
+          node scripts/site-check.js --serve --full-game
+
+  live:
+    if: vars.LIVE_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Check the live site
+        env:
+          LIVE_URL: ${{ vars.LIVE_URL }}
+        run: |
+          npx playwright install --with-deps chromium
+          node scripts/site-check.js --url="$LIVE_URL" --wake=240 --full-game
+
+  report:
+    needs: [tests, live]
+    if: failure()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Open (or add to) a "nightly check failed" issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          TESTS: ${{ needs.tests.result }}
+          LIVE: ${{ needs.live.result }}
+        run: |
+          gh api repos/$GITHUB_REPOSITORY/labels -f name=nightly-failure -f color=b60205 >/dev/null 2>&1 || true
+          WHAT=""
+          [ "$TESTS" = "failure" ] && WHAT="the tests on main"
+          [ "$LIVE" = "failure" ] && WHAT="${WHAT:+$WHAT and }the live site"
+          MSG="The nightly check found a problem with $WHAT on $(date -u +%Y-%m-%d). [See what failed]($RUN_URL).
+
+          Reply **fix it** and Claude will look into it and post a fix for your OK."
+          OPEN=$(gh api "repos/$GITHUB_REPOSITORY/issues?labels=nightly-failure&state=open" --jq '.[0].number // empty')
+          if [ -n "$OPEN" ]; then
+            gh api repos/$GITHUB_REPOSITORY/issues/$OPEN/comments -f body="$MSG" >/dev/null
+          else
+            gh api repos/$GITHUB_REPOSITORY/issues -f title="Nightly check failed" -f body="$MSG" -f 'labels[]=nightly-failure' >/dev/null
+          fi

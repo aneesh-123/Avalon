@@ -5,6 +5,7 @@ const path    = require('path');
 const crypto  = require('crypto');
 const express = require('express');
 const metrics = require('./metrics');
+const factory = require('./factory');
 
 const PUBLIC = path.join(__dirname, '..', 'public');
 const GAME_PAGES = { '/avalon': 'avalon.html', '/imposter': 'imposter.html', '/trivia': 'trivia.html' };
@@ -65,6 +66,12 @@ function registerSiteRoutes(app) {
       visitor: b.visitor, ua: req.get('user-agent'),
     });
     res.status(result.ok ? 200 : 400).json(result);
+    // Raw words on to the ingester (server/factory.js). Never blocks or fails
+    // the player's send.
+    if (result.ok) {
+      factory.forwardFeedback({ message: b.message, rating: b.rating, game: b.game, device: result.device })
+        .catch(err => console.warn('[factory] feedback not forwarded:', err.message));
+    }
   });
 
   // admin.html lives outside public/ so it is only ever served behind the password.
@@ -72,6 +79,27 @@ function registerSiteRoutes(app) {
   app.get('/api/admin/stats', adminOnly, async (req, res) => {
     const days = Math.min(Math.max(parseInt(req.query.days, 10) || 30, 1), 365);
     res.set('Cache-Control', 'no-store').json(await metrics.getStats(days));
+  });
+
+  // The idea factory (see server/factory.js). Every route is behind the
+  // admin password; players never see any of it.
+  const ideaError = res => err => res.status(502).json({ ok: false, error: `GitHub: ${err.message}` });
+  app.get('/api/admin/ideas', adminOnly, (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    factory.listIdeas().then(r => res.json(r), ideaError(res));
+  });
+  app.get('/api/admin/ingester', adminOnly, (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    factory.ingesterLog().then(r => res.json(r), ideaError(res));
+  });
+  app.post('/api/admin/ideas', adminOnly, rateLimit(10, 60_000), json, (req, res) => {
+    const b = req.body || {};
+    factory.createIdea({ text: b.text, game: b.game })
+      .then(r => res.status(r.ok ? 200 : 400).json(r), ideaError(res));
+  });
+  app.post('/api/admin/ideas/:n/:kind(ship|change|discard|build)', adminOnly, rateLimit(20, 60_000), json, (req, res) => {
+    factory.answer(req.params.n, req.params.kind, (req.body || {}).text)
+      .then(r => res.status(r.ok ? 200 : 400).json(r), ideaError(res));
   });
 
   for (const [route, file] of Object.entries(GAME_PAGES)) {

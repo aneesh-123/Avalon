@@ -9,6 +9,11 @@
  *                               [--manual=1] [--team-vote-delay=10]
  *
  * Ctrl+C to stop — bots will leave the game/lobby cleanly before closing.
+ *
+ * Check mode (used by scripts/site-check.js and the nightly check):
+ *   --until-game-over=SECS   play one game, exit 0 at the game-over screen,
+ *                            exit 1 if it hasn't ended within SECS.
+ *   --name-prefix=NightlyBot names the bots NightlyBot-1, NightlyBot-2, …
  */
 
 const { chromium } = require('playwright');
@@ -33,7 +38,9 @@ const MANUAL          = args.manual === '1' || args.manual === true;
 // Useful when a human is the leader and wants time to actually use the
 // "Change proposal" window, which closes the instant anyone else votes.
 const TEAM_VOTE_DELAY = parseFloat(args['team-vote-delay'] || '0');
-const BOT_NAMES       = ['Bot-Alice', 'Bot-Bob', 'Bot-Carol', 'Bot-Dave', 'Bot-Eve', 'Bot-Finn', 'Bot-Gwen', 'Bot-Hank', 'Bot-Ivy', 'Bot-Jack'];
+const UNTIL_DONE      = parseInt(args['until-game-over'] || '0', 10);
+const NAME_PREFIX     = args['name-prefix'] ? String(args['name-prefix']) : null;
+const BOT_NAMES       = NAME_PREFIX ? Array.from({ length: 10 }, (_, i) => `${NAME_PREFIX}-${i + 1}`) : ['Bot-Alice', 'Bot-Bob', 'Bot-Carol', 'Bot-Dave', 'Bot-Eve', 'Bot-Finn', 'Bot-Gwen', 'Bot-Hank', 'Bot-Ivy', 'Bot-Jack'];
 
 // The game itself enforces a floor of 5 players (see #pc-minus disabled at n<=5
 // in client.js) — clicking pc-minus below that hangs forever since it's disabled.
@@ -146,12 +153,13 @@ async function readyUp(bot) {
 
 // Very small, greedy autoplay loop — good enough to push a game to completion
 // so you can observe the feature you're testing without babysitting every bot.
+let alive = true;
+process.on('SIGINT', () => { alive = false; });
+
 async function autoplayLoop(bot) {
   const { name } = bot;
-  let alive = true;
-  process.on('SIGINT', () => { alive = false; });
 
-  while (alive) {
+  while (alive && !bot.gone) {
     await sleep(600 + Math.random() * 600);
     try {
       await takeTurn(bot);
@@ -365,6 +373,24 @@ async function cleanupBot(bot) {
     console.log('Each window is a separate player; click through them however you like.');
     console.log('Ctrl+C here closes them all.\n');
     await new Promise(() => {});          // hold the browsers open indefinitely
+  }
+
+  if (UNTIL_DONE) {
+    const loops = Promise.all(bots.map(autoplayLoop));
+    const deadline = Date.now() + UNTIL_DONE * 1000;
+    let done = false;
+    while (!done && Date.now() < deadline && bots.some(b => !b.gone)) {
+      await sleep(2000);
+      for (const b of bots) {
+        if (b.gone) continue;
+        if (await b.page.locator('.game-over-box').isVisible().catch(() => false)) { done = true; break; }
+      }
+    }
+    alive = false;
+    await loops;
+    for (const bot of bots) await cleanupBot(bot);
+    console.log(done ? 'GAME OVER reached: Avalon played start to finish.' : `Game did not finish within ${UNTIL_DONE}s.`);
+    process.exit(done ? 0 : 1);
   }
 
   await Promise.all(bots.map(autoplayLoop));
