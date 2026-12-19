@@ -124,7 +124,7 @@ jobs:
           #   ANTHROPIC_API_KEY       — pay per use from console.anthropic.com
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
-          claude_args: --max-turns 80 --model ${{ vars.FACTORY_MODEL || 'sonnet' }}
+          claude_args: --max-turns 80 --model ${{ vars.FACTORY_MODEL || 'opus' }}
           prompt: |
             You are the ${{ env.AGENT_NAME }} in this repository's software
             factory: a party-game website (Avalon, Imposter, Trivia Night,

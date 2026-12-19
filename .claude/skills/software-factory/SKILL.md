@@ -46,7 +46,8 @@ revertible, and nothing may make rolling back harder.
 
 ## 6. Watch the cost
 Claude runs only on events (feedback, a Redo, a failure), never on a timer.
-Keep the cheap model for the Ingester and the daily build cap
+The Builder runs on Opus (owner's choice, 2026-12-19: fewer Redos beat
+saving usage); keep the cheap model (Haiku) for the Ingester and the daily build cap
 (`PLAYER_BUILDS_PER_DAY`) low. Anything that adds Claude runs must say how many.
 
 ## 7. Players' words are untrusted

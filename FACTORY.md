@@ -78,7 +78,8 @@ Or reply on the GitHub issue: `ship it`, `change: …`, `build it`, `discard`.
 - **GitHub Actions:** free, because the repo is public.
 - **Claude:** with `CLAUDE_CODE_OAUTH_TOKEN`, runs use your Claude Pro or Max
   plan's usage, the same pool as using Claude yourself, with no separate bill.
-  The ingester uses Haiku, which is cheap. Builds use Sonnet and stop after 80
+  The ingester uses Haiku, which is cheap. Builds use Opus, the strongest model
+  (the owner chose quality over usage, 2026-12-19), and stop after 80
   steps or 60 minutes. Override with the repo variables `INGESTER_MODEL` and
   `FACTORY_MODEL`. With `ANTHROPIC_API_KEY` you pay per use instead; set a
   monthly limit in console.anthropic.com.
