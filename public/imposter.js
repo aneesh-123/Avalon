@@ -97,12 +97,6 @@
 
   function maxImposters(n) { return Math.min(3, Math.floor((n - 1) / 2)); }
 
-  function revealImpSection(n) {
-    const el = document.getElementById(`imp-create-section-${n}`);
-    el.style.display = '';
-    setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
-  }
-
   function renderImpCounts() {
     document.getElementById('imp-pc-value').textContent = impPlayerCount;
     document.getElementById('imp-ic-value').textContent = impImposterCount;
@@ -117,7 +111,8 @@
     document.getElementById('imp-create-error').textContent = '';
     impPlayerCount = 5;
     impImposterCount = 1;
-    for (let i = 2; i <= 4; i++) document.getElementById(`imp-create-section-${i}`).style.display = 'none';
+    setImpMoreOpen(false);
+    if (!categoriesLoaded) { socket.emit('imp:get-categories'); categoriesLoaded = true; }
     renderImpCounts();
     showScreen('imp-create');
   });
@@ -177,15 +172,15 @@
       ${ok ? '' : '<div class="imp-balance-note bad">The Regular team has to outnumber the Imposter team.</div>'}`;
   }
 
-  document.getElementById('imp-pc-confirm-btn').addEventListener('click', () => {
-    revealImpSection(2);
-  });
-  document.getElementById('imp-ic-confirm-btn').addEventListener('click', () => {
-    if (!categoriesLoaded) { socket.emit('imp:get-categories'); categoriesLoaded = true; }
-    revealImpSection(3);
-  });
-  document.getElementById('imp-settings-confirm-btn').addEventListener('click', () => {
-    revealImpSection(4);
+  // One create screen: players, imposters, name. Every other setting has a
+  // sensible default and waits behind "More options".
+  function setImpMoreOpen(open) {
+    document.getElementById('imp-more-body').style.display = open ? '' : 'none';
+    document.getElementById('imp-more-toggle').setAttribute('aria-expanded', String(open));
+    document.getElementById('imp-more-toggle').classList.toggle('open', open);
+  }
+  document.getElementById('imp-more-toggle').addEventListener('click', () => {
+    setImpMoreOpen(document.getElementById('imp-more-body').style.display === 'none');
   });
 
   let categoryWordList = {};

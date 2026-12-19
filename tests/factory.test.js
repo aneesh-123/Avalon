@@ -156,3 +156,24 @@ test('will not comment on an issue that is not an idea', async () => {
   expect((await req('POST', '/api/admin/ideas/abc/ship')).status).toBe(400);
   expect((await req('POST', '/api/admin/ideas/7/merge')).status).toBe(404);
 });
+
+describe('factory floor', () => {
+  test('reads the summary, pictures and test result from the build comment', () => {
+    const r = factory._readResult([
+      { body: '🔨 building' },
+      { body: '## ✅ Ready for your OK (Avalon UI agent)\n\nBigger buttons on the vote screen.\n\nSecond line.\n\n| Before | After |\n| --- | --- |\n| <img src="https://x/b1.png?raw=true" width="260"> | <img src="https://x/a1.png?raw=true" width="260"> |\n\nAll tests pass, including a real-browser check of every game.\n\n**Reply `ship it`** to put it live' },
+    ]);
+    expect(r.summary).toBe('Bigger buttons on the vote screen.\n\nSecond line.');
+    expect(r.pictures).toEqual([{ before: 'https://x/b1.png?raw=true', after: 'https://x/a1.png?raw=true' }]);
+    expect(r.tests).toBe('pass');
+  });
+
+  test('is behind the admin password unless made public', async () => {
+    expect((await req('GET', '/factory', { pw: null })).status).toBe(401);
+    expect((await req('GET', '/api/factory/floor', { pw: null })).status).toBe(401);
+    process.env.FACTORY_PAGE_PUBLIC = '1';
+    try {
+      expect((await req('GET', '/factory', { pw: null })).status).toBe(200);
+    } finally { delete process.env.FACTORY_PAGE_PUBLIC; }
+  });
+});

@@ -84,6 +84,19 @@ jobs:
         if: env.SHIP == 'true'
         with:
           ref: ${{ env.BRANCH }}
+          fetch-depth: 0
+
+      - name: Bring in the latest main
+        if: env.SHIP == 'true'
+        run: |
+          # Main may have moved since the build. Test and ship what will really
+          # go live. UI logs merge by keeping both sides (.gitattributes).
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          echo 'UI-LOG-*.md merge=union' >> .git/info/attributes
+          git fetch -q origin main
+          git merge -q --no-edit FETCH_HEAD
+          git push -q origin "HEAD:$BRANCH"
 
       - uses: actions/setup-node@v4
         if: env.SHIP == 'true'

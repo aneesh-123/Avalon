@@ -166,8 +166,15 @@
         <button class="split-btn" id="pc-plus">+</button>
       </div>
       <div class="setup-rec" id="quick-start-note"></div>
-      <button class="primary-btn" id="quick-start-btn" style="margin-top:14px;">Quick start — recommended setup</button>
-      <button class="secondary-btn" id="pc-confirm-btn" style="margin-top:10px;">Customise setup →</button>
+      <button class="quick-customise-link" id="pc-confirm-btn">⚙ Change roles &amp; rules</button>
+      <!-- First-time path: name + one button, with the rulebook's setup.
+           Everything else waits behind "Change roles & rules". -->
+      <div class="quick-create editor-hide" id="quick-create">
+        <p class="section-label">Your name</p>
+        <input id="quick-name-input" class="name-input-solo" type="text" placeholder="Enter your name" maxlength="20" autocomplete="off">
+        <p id="quick-create-error" class="error-msg"></p>
+      </div>
+      <button class="primary-btn" id="quick-start-btn" style="margin-top:14px;">Create Room →</button>
     </div>
 
     <!-- Section 2: Good vs Evil split -->
@@ -312,13 +319,10 @@
       <span class="invite-icon" aria-hidden="true">🔗</span>
       <span class="invite-label" id="lobby-invite-label">Or copy the invite link</span>
     </button>
-    <button class="invite-btn seat-add-btn" data-seat-add="avalon">
-      <span class="invite-icon" aria-hidden="true">📱</span>
-      <span class="invite-label">Someone without a phone? Add them on this one</span>
-    </button>
     <div class="lobby-status" id="lobby-status">Waiting for players…</div>
     <div id="lobby-table"></div>
     <div id="lobby-players-list"></div>
+    <button class="seat-add-link" data-seat-add="avalon">Someone has no phone? Add them here</button>
     <div id="lobby-settings"></div>
     <button class="primary-btn" id="ready-btn" style="display:none;">I'm Ready</button>
     <p class="lobby-hint" id="lobby-hint"></p>
@@ -398,29 +402,31 @@
         <div class="pc-display"><span id="imp-pc-value">5</span><span class="pc-label">players</span></div>
         <button class="split-btn" id="imp-pc-plus">+</button>
       </div>
-      <button class="primary-btn" id="imp-pc-confirm-btn" style="margin-top:16px;">Continue →</button>
     </div>
 
     <!-- Step 2: imposter count -->
-    <div class="create-section" id="imp-create-section-2" style="display:none;">
-      <div class="create-section-divider"></div>
+    <div class="create-section" id="imp-create-section-2">
       <p class="section-label">How many imposters?</p>
       <div class="player-count-picker">
         <button class="split-btn" id="imp-ic-minus">−</button>
         <div class="pc-display"><span id="imp-ic-value" style="color:#ff8888;">1</span><span class="pc-label">imposters</span></div>
         <button class="split-btn" id="imp-ic-plus">+</button>
       </div>
+      <div class="imp-balance" id="imp-create-balance"></div>
+    </div>
+
+    <!-- Step 3: everything else, folded away so a first game is
+         players, imposters, name, go. -->
+    <div class="create-section" id="imp-create-section-3">
+      <button class="imp-more-toggle" id="imp-more-toggle" aria-expanded="false">
+        <span>⚙ More options</span>
+        <span class="imp-more-sub">Categories, hints, special roles</span>
+      </button>
+      <div id="imp-more-body" style="display:none;">
       <label class="imp-toggle-row">
         <input type="checkbox" id="imp-know-checkbox">
         <span>Imposters know each other <em>(off by default — each imposter bluffs alone)</em></span>
       </label>
-      <div class="imp-balance" id="imp-create-balance"></div>
-      <button class="primary-btn" id="imp-ic-confirm-btn" style="margin-top:16px;">Continue →</button>
-    </div>
-
-    <!-- Step 3: word & role settings -->
-    <div class="create-section" id="imp-create-section-3" style="display:none;">
-      <div class="create-section-divider"></div>
 
       <div class="campaign-config-callout">
         <button class="advanced-toggle" id="imp-categories-toggle">
@@ -489,17 +495,15 @@
       <div class="imp-more-settings">
         <label class="imp-toggle-row">
           <input type="checkbox" id="imp-two-rounds">
-          <span>Two clue rounds <em>— normally each player gives one clue, then discussion starts. Turn this on and everyone goes around <strong>twice</strong> (two clues each) before discussion, giving more to go on.</em></span>
+          <span>Two clue rounds <em>— everyone gives two clues before the discussion</em></span>
         </label>
         <label class="imp-toggle-row"><input type="checkbox" id="imp-allow-guess" checked><span>Caught Imposter gets a final word guess</span></label>
       </div>
-
-      <button class="primary-btn" id="imp-settings-confirm-btn" style="margin-top:20px;">Continue →</button>
+      </div>
     </div>
 
     <!-- Step 4: name & submit -->
-    <div class="create-section" id="imp-create-section-4" style="display:none;">
-      <div class="create-section-divider"></div>
+    <div class="create-section" id="imp-create-section-4">
       <p class="section-label">Your name</p>
       <input id="imp-create-name" class="name-input-solo" type="text" placeholder="Enter your name" maxlength="20" autocomplete="off">
       <p id="imp-create-error" class="error-msg"></p>
@@ -880,7 +884,8 @@
     </div>
     <div class="triv-cats" id="triv-cats"></div>
 
-    <div class="triv-settings">
+    <button class="triv-more-toggle" id="triv-more-toggle" aria-expanded="false">⚙ Rounds &amp; timing</button>
+    <div class="triv-settings" id="triv-settings" hidden>
       <div class="hs-row">
         <span class="hs-label">Rounds</span>
         <div class="hs-stepper">
