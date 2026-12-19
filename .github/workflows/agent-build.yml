@@ -170,7 +170,7 @@ jobs:
 
       - name: Check nothing secret got into the change
         run: |
-          git add -A -- . ':!.factory'
+          git add -A   # .factory/ is gitignored, so it stays out
           if git diff --cached | grep -E -q 'sk-ant-[A-Za-z0-9_-]{10,}|ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}'; then
             echo "A token-shaped string is in the change. Refusing to push it."
             git reset -q --hard
@@ -192,7 +192,7 @@ jobs:
         id: save
         run: |
           [ -f .factory/summary.md ] || echo "Claude finished without leaving a summary." > .factory/summary.md
-          git add -A -- . ':!.factory'
+          git add -A   # .factory/ is gitignored, so it stays out
           if git diff --cached --quiet; then
             echo "changed=0" >> $GITHUB_OUTPUT
           else
