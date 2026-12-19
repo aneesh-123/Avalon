@@ -170,14 +170,14 @@ async function createRoom(bot) {
   let current = parseInt(await page.textContent('#imp-pc-value'), 10);
   while (current < PLAYER_COUNT) { await page.click('#imp-pc-plus'); current++; }
   while (current > PLAYER_COUNT) { await page.click('#imp-pc-minus'); current--; }
-  await page.click('#imp-pc-confirm-btn');
+  // Everything past the counts sits behind "More options".
+  await page.click('#imp-more-toggle');
 
   let imps = parseInt(await page.textContent('#imp-ic-value'), 10);
   while (imps < IMPOSTER_COUNT) { await page.click('#imp-ic-plus'); imps++; }
   while (imps > IMPOSTER_COUNT) { await page.click('#imp-ic-minus'); imps--; }
   // Off by default, so each imposter bluffs alone unless asked otherwise.
   if (KNOW_EACH_OTHER) await page.check('#imp-know-checkbox');
-  await page.click('#imp-ic-confirm-btn');
 
   if (CLUE_ROUNDS === 2) await page.check('#imp-two-rounds');
   if (HINT_LEVEL) await page.selectOption('#imp-hint-select', HINT_LEVEL);
@@ -206,7 +206,6 @@ async function createRoom(bot) {
       await page.check(`#${id}`);
     }
   }
-  await page.click('#imp-settings-confirm-btn');
 
   await page.fill('#imp-create-name', name);
   await page.click('#imp-create-submit');

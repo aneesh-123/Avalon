@@ -107,3 +107,12 @@ and stacked vertically; fixed under the theme.
 
 **Rejected:** a masquerade-ball theme (less tied to "find the liar"); a
 typewriter body font (atmospheric but hard to read).
+
+## 2026-12-19 — First-time pass: one create screen
+
+**Change:** Creating a game was four Continue steps. Now one screen: players,
+imposters, your name, Create Room. Categories, imposter hint, special roles,
+"imposters know each other", two clue rounds and final guess sit behind one
+"⚙ More options" toggle, all with the same defaults as before. Two-clue-rounds
+text cut to one line. `spawn-imposter-bots.js` opens More options instead of
+clicking the old Continue buttons.

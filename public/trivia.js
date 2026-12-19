@@ -94,9 +94,20 @@
     const s = loadTrivSession();
     if (s?.name && !$('triv-create-name').value) $('triv-create-name').value = s.name;
     socket.emit('triv:get-categories');
+    setTrivMoreOpen(false);
     renderCreate();
     showScreen('triv-create');
   });
+
+  // Rounds, questions per round, timing and the phones option all have good
+  // defaults; the summary line under them says what you'll get. Folded away
+  // so a first-time host sees mode, name, categories, go.
+  function setTrivMoreOpen(open) {
+    $('triv-settings').hidden = !open;
+    $('triv-more-toggle').setAttribute('aria-expanded', String(open));
+    $('triv-more-toggle').classList.toggle('open', open);
+  }
+  $('triv-more-toggle').addEventListener('click', () => setTrivMoreOpen($('triv-settings').hidden));
 
   socket.on('triv:categories', ({ categories: list }) => {
     categories = Array.isArray(list) ? list : [];
