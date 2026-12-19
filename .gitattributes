@@ -1,3 +1,5 @@
 # Git hooks are executed by sh — CRLF line endings break the shebang.
 .githooks/** text eol=lf
 *.sh text eol=lf
+# Append-only logs: when two branches both add entries, keep both.
+UI-LOG-*.md merge=union

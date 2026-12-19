@@ -146,7 +146,7 @@ function agentOf(issue) {
 // The ingester's own notes: one comment per piece of feedback it read, on
 // the issue labelled `ingester-log`.
 async function ingesterLog() {
-  if (!enabled()) return { ok: false, enabled: false, entries: [] };
+  if (!process.env.FACTORY_GITHUB_TOKEN) return { ok: false, enabled: false, entries: [] };
   const [log] = await gh('GET', '/issues?labels=ingester-log&state=all&per_page=1');
   if (!log) return { ok: true, enabled: true, entries: [] };
   const n = log.comments || 0;
@@ -201,4 +201,93 @@ async function answer(number, kind, text) {
   return { ok: true };
 }
 
-module.exports = { _recent: recent, createIdea, forwardFeedback, listIdeas, ingesterLog, answer, enabled, _statusOf: statusOf, _sent: sent };
+
+// ── The factory floor (/factory) ──
+// Everything the dashboard shows, from GitHub: each request, which agent has
+// it, where it is, its before/after pictures and summary, and the ingester's
+// decisions. Never players' raw words (those stay on /admin). Cached a minute
+// so a busy page can't run through GitHub's rate limit.
+const STAGE = {
+  Queued: 'building', Building: 'building', 'Waiting for you': 'waiting',
+  'Ready for your OK': 'review', 'Testing and shipping': 'shipping', Live: 'live',
+  Stuck: 'stuck', 'Needs you': 'stuck', Discarded: 'dropped',
+};
+
+// Pull the summary and picture pairs out of the builder's latest result comment.
+function readResult(comments) {
+  const c = [...comments].reverse().find(x => /^## (✅|⚠️|❓|🛑)/u.test(x.body || ''));
+  if (!c) return { resultAt: null, summary: null, pictures: [], tests: null };
+  const body = c.body.replace(/\r/g, '');
+  const after = body.split('\n').slice(1).join('\n');
+  const summary = after.split(/\n\| Before|\nAll tests|\nSome tests|\n\*\*Reply|\nReply \*\*/)[0].trim();
+  const pictures = [];
+  const row = /<img src="([^"]+)"[^>]*>\s*\|\s*<img src="([^"]+)"/g;
+  let m;
+  while ((m = row.exec(body))) pictures.push({ before: m[1], after: m[2] });
+  return {
+    resultAt: c.created_at || null,
+    summary: summary.slice(0, 900) || null,
+    pictures,
+    tests: /All tests pass/.test(body) ? 'pass' : /Some tests fail/.test(body) ? 'fail' : null,
+  };
+}
+
+let floorCache = { at: 0, data: null };
+async function floor() {
+  if (!process.env.FACTORY_GITHUB_TOKEN) return { ok: false, error: 'Add FACTORY_GITHUB_TOKEN in Render to see the factory.' };
+  if (floorCache.data && Date.now() - floorCache.at < 60_000) return floorCache.data;
+  const { listAgents } = require('../scripts/agents');
+  const agents = listAgents().map(a => ({ id: a.id, name: a.name, does: a.route_when, fallback: a.fallback }));
+  const issues = (await gh('GET', `/issues?labels=${LABEL}&state=all&per_page=30&sort=created&direction=desc`))
+    .filter(i => !i.pull_request);
+  const requests = await Promise.all(issues.map(async i => {
+    const comments = i.comments ? await gh('GET', `/issues/${i.number}/comments?per_page=50`).catch(() => []) : [];
+    const agentLabel = (i.labels || []).find(l => l.name.startsWith('agent:'));
+    const status = statusOf(i);
+    return {
+      number: i.number,
+      title: i.title.replace(/^(Idea|Feedback):\s*/, '').replace(/^\[[^\]]+\]\s*/, ''),
+      // Requests made before agents were merged keep their old label; show them under today's agent.
+      ...(() => {
+        const id = agentLabel ? agentLabel.name.slice(6) : null;
+        const known = agents.find(a => a.id === id) || agents.find(a => a.fallback) || agents[0];
+        return known ? { agent: known.name, agentId: known.id } : { agent: agentOf(i), agentId: id };
+      })(),
+      status, stage: STAGE[status] || 'building',
+      from: (i.labels || []).some(l => l.name === 'from-player') ? 'player' : 'owner',
+      at: i.created_at, updated: i.updated_at, closedAt: i.closed_at, url: i.html_url,
+      ...readResult(comments),
+    };
+  }));
+  const log = await ingesterLog().catch(() => ({ entries: [] }));
+  // The Tester's reports: one comment per run on the issue labelled tester-log.
+  let tester = [];
+  try {
+    const [tl] = await gh('GET', '/issues?labels=tester-log&state=all&per_page=1');
+    if (tl && tl.comments) {
+      const page = Math.max(1, Math.ceil(tl.comments / 30));
+      tester = (await gh('GET', `/issues/${tl.number}/comments?per_page=30&page=${page}`))
+        .slice(-6).reverse().map(c => ({ at: c.created_at, text: (c.body || '').replace(/<!--[\s\S]*?-->/g, '').trim() }));
+    }
+  } catch { /* no reports yet */ }
+  const [logIssue] = await gh('GET', '/issues?labels=ingester-log&state=all&per_page=1').catch(() => []);
+  const count = st => requests.filter(r => r.stage === st).length;
+  const data = {
+    ok: true,
+    agents,
+    requests,
+    decisions: (log.entries || []).map(e => ({ at: e.at, text: e.text })),   // no raw words
+    tester,
+    counts: {
+      feedback: logIssue ? logIssue.comments : 0,
+      routed: requests.length,
+      building: count('building'),
+      review: count('review') + count('waiting') + count('shipping'),
+      live: count('live'),
+    },
+  };
+  floorCache = { at: Date.now(), data };
+  return data;
+}
+
+module.exports = { floor, _readResult: readResult, _floorCache: () => floorCache, _recent: recent, createIdea, forwardFeedback, listIdeas, ingesterLog, answer, enabled, _statusOf: statusOf, _sent: sent };

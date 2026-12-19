@@ -102,12 +102,21 @@ function registerSiteRoutes(app) {
       .then(r => res.status(r.ok ? 200 : 400).json(r), ideaError(res));
   });
 
+  // The factory floor: a live view of what the software factory is doing.
+  // Admin-only unless FACTORY_PAGE_PUBLIC=1. Never shows players' raw words.
+  const floorGate = (req, res, next) => (process.env.FACTORY_PAGE_PUBLIC === '1' ? next() : adminOnly(req, res, next));
+  app.get('/factory', floorGate, (req, res) => res.sendFile(path.join(__dirname, 'factory.html')));
+  app.get('/api/factory/floor', floorGate, (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    factory.floor().then(r => res.status(r.ok ? 200 : 503).json(r), ideaError(res));
+  });
+
   for (const [route, file] of Object.entries(GAME_PAGES)) {
     app.get(route, (req, res) => res.sendFile(path.join(PUBLIC, 'pages', file)));
   }
 
   app.get('/robots.txt', (req, res) => {
-    res.type('text').send(`User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\n\nSitemap: ${siteUrl(req)}/sitemap.xml\n`);
+    res.type('text').send(`User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /factory\nDisallow: /api/\n\nSitemap: ${siteUrl(req)}/sitemap.xml\n`);
   });
 
   app.get('/sitemap.xml', (req, res) => {

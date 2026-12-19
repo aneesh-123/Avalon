@@ -71,6 +71,7 @@ jobs:
             git fetch origin "$BRANCH"
             git checkout -B "$BRANCH" FETCH_HEAD
             # Keep it current with main; on a conflict leave it for Claude to sort out.
+            echo 'UI-LOG-*.md merge=union' >> .git/info/attributes
             git merge --no-edit origin/main || { git merge --abort; echo "MERGE_CONFLICT=1" >> $GITHUB_ENV; }
           else
             git checkout -b "$BRANCH"
@@ -146,11 +147,16 @@ jobs:
             5. Write .factory/summary.md for the owner: at most 120 words,
                plain language, no code or file names. Say what changed, where
                to see it, and anything you were unsure about or chose for them.
-            6. Write .factory/shots.json: 1 to 4 phone screens that show the
-               change. Format and step types are at the top of
-               scripts/factory-shots.js. The workflow photographs them on main
-               (before) and on this branch (after) with the same steps.
-               Element ids are in public/index.html.
+            6. Write .factory/shots.json: 1 to 4 phone screens where the
+               change is easiest to SEE. The owner judges the change from
+               these pictures alone, so a screen that looks the same before
+               and after is useless. Photograph every screen your summary
+               names. Prefer the ready-made screens listed at the top of
+               scripts/factory-shots.js (e.g. "avalon-game" is a real game
+               table, "avalon-lobby", "avalon-tutorial"); add steps only if
+               none fits. The workflow photographs them on main (before) and
+               on this branch (after) with the same steps, and flags any pair
+               that comes out identical.
 
             Rules: don't commit, push or open pull requests (the workflow does
             that). Don't touch .github/, agents/, secrets, .env, server/db.js
@@ -214,6 +220,8 @@ jobs:
           for p in 4001 4002; do for i in $(seq 30); do curl -sf localhost:$p/ping >/dev/null && break; sleep 1; done; done
           node scripts/factory-shots.js --spec=.factory/shots.json --url=http://127.0.0.1:4001 --out=/tmp/shots --prefix=before
           node scripts/factory-shots.js --spec=.factory/shots.json --url=http://127.0.0.1:4002 --out=/tmp/shots --prefix=after
+          node scripts/compare-shots.js /tmp/shots > /tmp/shots-diff.txt || true
+          cat /tmp/shots-diff.txt
           # Pictures live on their own branch so main never carries them.
           DIR="issue-$N/run-$GITHUB_RUN_NUMBER"
           if git ls-remote --exit-code origin factory-screenshots >/dev/null; then
@@ -263,11 +271,19 @@ jobs:
             if [ -n "$PICS_DIR" ] && ls /tmp/shots/after-*.png >/dev/null 2>&1; then
               echo "| Before | After |"
               echo "| --- | --- |"
+              SAME=0; ALL=0
               for a in /tmp/shots/after-*.png; do
-                f=$(basename "$a"); b="before-${f#after-}"
-                echo "| <img src=\"$RAW/$PICS_DIR/$b?raw=true\" width=\"260\"> | <img src=\"$RAW/$PICS_DIR/$f?raw=true\" width=\"260\"> |"
+                f=$(basename "$a"); b="before-${f#after-}"; ALL=$((ALL+1))
+                PCT=$(awk -v f="$f" '$1==f {print $2}' /tmp/shots-diff.txt 2>/dev/null)
+                NOTE=""
+                if [ -n "$PCT" ] && awk -v p="$PCT" 'BEGIN{exit !(p<0.05)}'; then NOTE="<br><sub>No visible change on this screen</sub>"; SAME=$((SAME+1)); fi
+                echo "| <img src=\"$RAW/$PICS_DIR/$b?raw=true\" width=\"260\"> | <img src=\"$RAW/$PICS_DIR/$f?raw=true\" width=\"260\">$NOTE |"
               done
               echo
+              if [ "$SAME" -gt 0 ] && [ "$SAME" = "$ALL" ]; then
+                echo "⚠️ **These pictures look the same**, so the change isn't on these screens. Reply **change: show it on the screen where it's visible** for new pictures."
+                echo
+              fi
             fi
             if [ "$HAS_WORK" = "1" ]; then
               [ "$TESTS_OK" = "1" ] && echo "All tests pass, including a real-browser check of every game." \
