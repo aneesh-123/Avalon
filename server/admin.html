@@ -355,7 +355,7 @@
       if (r.stage === 'live') S.push(step('tester', 'All green. It’s live 🚀'));
       if (r.stage === 'dropped') S.push(step('me', 'Not this one 🗑️'));
       const pics = (r.pictures || []).map(p => `<div class="ba"><figure><figcaption>BEFORE</figcaption><img src="${esc(p.before)}" alt="before" loading="lazy"></figure><figure><figcaption>AFTER</figcaption><img src="${esc(p.after)}" alt="after" loading="lazy"></figure></div>`).join('');
-      return `${S.join('')}${pics}<div class="it-actions"><a class="plain" href="${esc(r.url.replace(/\/issues\/(\d+)$/, '/blob/factory-screenshots/issue-$1/PROOF.md'))}" target="_blank" rel="noopener">📸 Story pictures</a><a class="plain" href="${esc(r.url)}" target="_blank" rel="noopener">Full details ↗</a></div>`;
+      return `${S.join('')}${pics}<div class="it-actions"><a class="plain" href="/factory?replay=${r.number}" target="_blank" rel="noopener">▶ Replay</a><a class="plain" href="${esc(r.url.replace(/\/issues\/(\d+)$/, '/blob/factory-screenshots/issue-$1/PROOF.md'))}" target="_blank" rel="noopener">📸 Story pictures</a><a class="plain" href="${esc(r.url)}" target="_blank" rel="noopener">Full details ↗</a></div>`;
     }
 
     const GATED = ['review', 'waiting', 'stuck'], DONE = ['live', 'dropped'];
