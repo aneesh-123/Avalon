@@ -430,7 +430,7 @@ const ROLES_WITH_ART = new Set([
 ]);
 
 const GOOD_SPECIALS = ['Percival', 'Cleric', 'Untrustworthy Servant'];
-const EVIL_SPECIALS = ['Morgana', 'Mordred', 'Oberon', 'Lunatic', 'Brute', 'Trickster', 'Revealer'];
+const EVIL_SPECIALS = ['Morgana', 'Mordred', 'Oberon', 'Lunatic', 'Trickster', 'Revealer'];
 const ROLE_EMOJI = { Merlin:'🔵', Percival:'🛡', 'Loyal Servant':'⚔', Assassin:'🗡', Morgana:'🔮', Mordred:'💀', Oberon:'👁', 'Minion of Mordred':'🌑' };
 
 function trimSpecialsToFit() {
