@@ -198,6 +198,7 @@ async function answer(number, kind, text) {
   const issue = await gh('GET', `/issues/${number}`);
   if (!(issue.labels || []).some(l => l.name === LABEL)) return { ok: false, error: 'That is not an idea.' };
   await gh('POST', `/issues/${number}/comments`, { body });
+  floorCache = { at: 0, data: null }; // the next look at the factory shows this answer
   return { ok: true };
 }
 

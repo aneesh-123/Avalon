@@ -111,6 +111,9 @@
     .chart text { font-size: 22px; font-weight: 600; }
     #range { margin-bottom: 14px; }
     .entry .note:empty { display: none; }
+    #toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 40px); opacity: 0; transition: .25s; background: #f3e6c8; color: #12100a;
+      font-weight: 800; font-size: 1.05rem; padding: 14px 20px; border-radius: 14px; box-shadow: 0 8px 24px #000a; z-index: 20; max-width: 92vw; text-align: center; }
+    #toast.on { transform: translate(-50%, 0); opacity: 1; }
     .grp { display: flex; align-items: center; gap: 8px; font-size: 1.1rem; color: #fff3d6; margin: 20px 0 10px; }
     .grp span { background: #22232c; color: #e8d5a8; border-radius: 999px; padding: 1px 10px; font-size: .9rem; }
     .gate { display: flex; gap: 8px; padding: 0 16px 14px; }
@@ -143,7 +146,7 @@
     .pill { font-size: .88rem; padding: 4px 11px; }
     .pill.review { background: #c9a96e; color: #12100a; }
     .pill.live { background: #2f6b3a; color: #e9ffe9; }
-    .pill.stuck { background: #7a2e22; color: #ffe9e4; }
+    .pill.stuck, .pill.dropped { background: #7a2e22; color: #ffe9e4; }
     .pill.waiting { background: #3a5a8a; color: #eef4ff; }
     .idea { margin: 22px 0 0; }
     details.idea summary { font-weight: 800; font-size: 1.15rem; color: #fff3d6; cursor: pointer; }
@@ -285,7 +288,7 @@
       tester:   { face: '🧪', c: '#5fd38a', name: 'Tester',   does: 'Every 6 hours, runs every test and plays a full bot game on the live site.' },
     };
     const look = id => LOOK[id] || LOOK.builder;
-    const PILL = { building: 'Building', waiting: 'Queued', review: 'Needs your OK', shipping: 'Shipping', live: 'Live', stuck: 'Needs you', dropped: 'Dropped' };
+    const PILL = { building: 'Building', waiting: 'Queued', review: 'Needs your OK', shipping: 'Shipping', live: 'Live', stuck: 'Needs you', dropped: 'Rejected' };
     const ago = iso => {
       if (!iso) return '';
       const s = Math.max(0, (Date.now() - Date.parse(iso)) / 1000);
@@ -303,6 +306,10 @@
     }
 
     let floor = null, said = {}, selected = null;
+    // Answers you just gave, shown at once: GitHub takes ~30 s to act on them,
+    // so until the server's stage moves on, show where the change is heading.
+    const pending = {};
+    const NEXT = { ship: 'shipping', discard: 'dropped', build: 'building', change: 'building' };
     const open = new Set();
     const av = (id, sm) => `<div class="av ${sm ? 'sm' : ''}" style="--c:${look(id).c}">${look(id).face}</div>`;
 
@@ -324,6 +331,12 @@
 
     // First sentence or two, so the chat stays short.
     const short = t => { const m = String(t || '').match(/[^.!?]+[.!?]+/g) || [String(t || '')]; const o = m.slice(0, 2).join('').trim(); return o.length > 220 ? m[0].trim() : o; };
+    function toast(text) {
+      let t = document.getElementById('toast');
+      if (!t) { t = document.createElement('div'); t.id = 'toast'; document.body.appendChild(t); }
+      t.textContent = text; t.className = 'on';
+      clearTimeout(toast.h); toast.h = setTimeout(() => { t.className = ''; }, 3500);
+    }
     function step(id, text) {
       return `<div class="step ${id === 'me' ? 'me' : ''}">${av(id, true)}<div class="bub" style="--c:${look(id).c}"><div class="who">${look(id).name}</div><div class="say">${text}</div></div></div>`;
     }
@@ -359,7 +372,7 @@
       return `
         <div class="entry ${GATED.includes(r.stage) ? 'hot' : ''} ${open.has(r.number) ? 'open' : ''}" data-n="${r.number}">
           <button class="head" data-toggle>
-            <div style="flex:1"><div class="t">${esc(r.title)}</div></div>
+            <div style="flex:1"><div class="t">${esc(r.title)}</div>${GATED.includes(r.stage) ? '' : `<div class="meta"><span class="pill ${r.stage}">${PILL[r.stage] || esc(r.status)}</span></div>`}</div>
             <span class="chev">›</span>
           </button>
           ${gate(r)}
@@ -385,6 +398,12 @@
         api('GET', '/api/admin/ingester').catch(() => ({ ok: false })),
       ]);
       if (!f.ok) { document.getElementById('log').innerHTML = `<div class="warn">${esc(f.error || 'The factory is off.')}</div>`; return; }
+      for (const r of f.requests || []) {
+        const p = pending[r.number];
+        if (!p) continue;
+        if (r.stage === p.from && Date.now() - p.at < 10 * 60e3) r.stage = p.to;
+        else delete pending[r.number];
+      }
       floor = f;
       said = {};
       for (const e of (lg.ok && lg.entries) || []) {
@@ -420,13 +439,21 @@
       }
       if (act === 'discard' && !confirm('Reject and throw this change away?')) return;
       const body = act === 'send-change' ? { text: entry.querySelector('.change-box textarea').value } : undefined;
-      btn.disabled = true; note(out, 'Sending…');
-      const d = await api('POST', `/api/admin/ideas/${n}/${act === 'send-change' ? 'change' : act}`, body)
+      const btns = entry.querySelectorAll('button[data-act]');
+      btns.forEach(b => { b.disabled = true; });
+      note(out, 'Sending…');
+      const kind = act === 'send-change' ? 'change' : act;
+      const d = await api('POST', `/api/admin/ideas/${n}/${kind}`, body)
         .catch(err => ({ ok: false, error: err.message }));
-      btn.disabled = false;
-      if (!d.ok) return note(out, d.error || 'Could not send it.', 'bad');
-      note(out, act === 'ship' ? 'Approved ✓ Testing, then live' : act === 'discard' ? 'Thrown away.'
-        : act === 'build' ? 'Building ✓ Pictures in about 20 minutes.' : 'Sent ✓ New pictures in about 20 minutes.', 'ok');
+      if (!d.ok) { btns.forEach(b => { b.disabled = false; }); return note(out, d.error || 'Could not send it.', 'bad'); }
+      // Move the card right away, then check with GitHub shortly after.
+      const r = (floor.requests || []).find(x => x.number === n);
+      if (r && NEXT[kind]) { pending[n] = { from: r.stage, to: NEXT[kind], at: Date.now() }; r.stage = NEXT[kind]; }
+      open.delete(n);
+      toast({ ship: '✓ Approved. Testing, then live', discard: '✕ Rejected. Moved to Done', build: '✓ Building. Pictures in about 20 minutes', change: '↻ Sent. New pictures in about 20 minutes' }[kind]);
+      crew(); renderLog();
+      setTimeout(loadFactory, 30000);
+      return;
     });
 
     document.getElementById('idea-send').addEventListener('click', async e => {
