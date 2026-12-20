@@ -315,7 +315,7 @@
       a: c => {
         const special = c.inGame && c.state?.specialRoles?.length
           ? `\nIn this game: ${c.state.specialRoles.join(', ')}. Tap **📜 Roles** at the top for a quick list.` : '';
-        return 'Every game has **Merlin** (Good, sees Evil) and the **Assassin** (Evil, gets the final guess). Everyone else is a plain Loyal Servant or Minion unless the host adds extras: Percival, Cleric and Untrustworthy Servant for Good; Morgana, Mordred, Oberon, Lunatic, Brute, Trickster and Revealer for Evil. Ask me about any of them.' + special;
+        return 'Every game has **Merlin** (Good, sees Evil) and the **Assassin** (Evil, gets the final guess). Everyone else is a plain Loyal Servant or Minion unless the host adds extras: Percival, Cleric and Untrustworthy Servant for Good; Morgana, Mordred, Oberon, Lunatic, Trickster and Revealer for Evil. Ask me about any of them.' + special;
       },
       related: ['role-merlin', 'role-percival', 'role-morgana'] },
     { id: 'players', q: 'How many players, and how long?',
