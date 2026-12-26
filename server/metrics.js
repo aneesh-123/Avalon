@@ -227,4 +227,23 @@ async function getStats(days = 30) {
     ...summarize(memory.events, memory.feedback, Date.now(), days) };
 }
 
-module.exports = { recordVisit, observeRoom, recordFeedback, getStats, summarize, sourceOf, deviceOf, _memory: memory };
+// The Analyst's view of the numbers (server/site.js, /api/factory/digest).
+// Counts only: players' feedback words never leave the server this way, and
+// the visitor ids behind the counts aren't in it either.
+function digest(stats, days = 28) {
+  const fb = (stats.feedback || []).filter(f => Date.parse(f.at) >= Date.now() - days * DAY);
+  const tally = key => fb.reduce((o, f) => { const k = f[key] || 'none'; o[k] = (o[k] || 0) + 1; return o; }, {});
+  return {
+    source: stats.source,
+    days: stats.days,
+    totals: stats.totals,
+    daily: (stats.daily || []).slice(-days),
+    games: stats.games,
+    sources: stats.sources,
+    devices: stats.devices,
+    pages: stats.pages,
+    feedback: { count: fb.length, byRating: tally('rating'), byGame: tally('game') },
+  };
+}
+
+module.exports = { digest, recordVisit, observeRoom, recordFeedback, getStats, summarize, sourceOf, deviceOf, _memory: memory };

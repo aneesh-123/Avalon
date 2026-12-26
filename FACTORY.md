@@ -25,6 +25,14 @@ owner's idea box (/admin)┘   (sorts)                                          
   test, takes phone screenshots of the screens the change touches, before and
   after, and posts them. More agents can be added later as files in
   `agents/` (one per area), and the ingester will start routing to them.
+- **Analyst** (`agents/analyst.md`, steps in `.github/workflows/analyst.yml`).
+  Once a week (Monday 9 AM New York), or when the owner taps "Ask the Analyst"
+  on /admin, it reads the site's numbers (visits, games started and finished,
+  devices, thumbs up and down: counts only, never players' words, from
+  `/api/factory/digest`) and the factory's own record, finds the biggest
+  drop-off, and files up to 3 ideas. They wait under "Waiting for you" until
+  the owner taps Build it. Its reports are on the "Analyst reports" issue.
+  Model: Sonnet (repo variable `ANALYST_MODEL`). One short run a week.
 - **Tester** (`.github/workflows/nightly.yml`). Every 6 hours runs every test
   and plays a full bot game on the live site, and posts PASS or FAIL.
 - **Shipper** (`.github/workflows/factory.yml`). Waits for the owner's answer.
@@ -139,6 +147,7 @@ Run workflow and type a message.
 | Builder shared by every agent | `.github/workflows/agent-build.yml` |
 | Ship, change, build, discard | `.github/workflows/factory.yml` |
 | Tester (every 6h) | `.github/workflows/nightly.yml` |
+| Analyst (weekly, or Ask the Analyst) | `.github/workflows/analyst.yml`, `scripts/analyst.js`, `agents/analyst.md` |
 | Factory floor page | `server/factory.html` at `/factory` (admin only unless `FACTORY_PAGE_PUBLIC=1`) |
 | Feedback forwarding (sealed), admin routes | `server/factory.js`, `server/site.js`, `server/admin.html` |
 | Unsealing inside the ingester | `scripts/open-feedback.js` |

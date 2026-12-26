@@ -16,6 +16,12 @@ Front matter:
 - `route_when` — one line telling the ingester what belongs here
 - `fallback: true` — on exactly one agent: where the owner's own ideas go when
   nothing else fits
+- `builds: false` — an agent that never builds, so the ingester never routes
+  to it. Today that's the **Analyst** (`analyst.md`, run by
+  `.github/workflows/analyst.yml`): once a week, or when the owner taps "Ask
+  the Analyst", it studies the site's numbers and the factory's record and
+  files up to 3 ideas that wait under "Waiting for you" until the owner taps
+  Build it.
 
 The ingester itself is `.github/workflows/ingest.yml`; the build steps all
 agents share are `.github/workflows/agent-build.yml`. See FACTORY.md.

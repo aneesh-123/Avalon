@@ -262,7 +262,8 @@ async function floor() {
         return known ? { agent: known.name, agentId: known.id } : { agent: agentOf(i), agentId: id };
       })(),
       status, stage: STAGE[status] || 'building',
-      from: (i.labels || []).some(l => l.name === 'from-player') ? 'player' : 'owner',
+      from: (i.labels || []).some(l => l.name === 'from-player') ? 'player'
+        : (i.labels || []).some(l => l.name === 'from-analyst') ? 'analyst' : 'owner',
       at: i.created_at, updated: i.updated_at, closedAt: i.closed_at, url: i.html_url,
       // One line on what the change is for: the ingester's rewritten request (never a player's words).
       ask: firstSentence(i.body),
@@ -280,6 +281,16 @@ async function floor() {
         .slice(-6).reverse().map(c => ({ at: c.created_at, text: (c.body || '').replace(/<!--[\s\S]*?-->/g, '').trim() }));
     }
   } catch { /* no reports yet */ }
+  // The Analyst's latest report: its headline (first bold line) and when.
+  let analyst = null;
+  try {
+    const [al] = await gh('GET', '/issues?labels=analyst-log&state=all&per_page=1');
+    if (al && al.comments) {
+      const last = (await gh('GET', `/issues/${al.number}/comments?per_page=100&page=${Math.ceil(al.comments / 100)}`)).pop();
+      const m = /\*\*(.+?)\*\*/.exec(last.body || '');
+      analyst = { at: last.created_at, headline: m ? m[1] : '', url: last.html_url };
+    }
+  } catch { /* no reports yet */ }
   const [logIssue] = await gh('GET', '/issues?labels=ingester-log&state=all&per_page=1').catch(() => []);
   const count = st => requests.filter(r => r.stage === st).length;
   const data = {
@@ -288,6 +299,7 @@ async function floor() {
     requests,
     decisions: (log.entries || []).map(e => ({ at: e.at, text: e.text })),   // no raw words
     tester,
+    analyst,
     counts: {
       feedback: logIssue ? logIssue.comments : 0,
       routed: requests.length,
@@ -300,4 +312,22 @@ async function floor() {
   return data;
 }
 
-module.exports = { floor, _readResult: readResult, _floorCache: () => floorCache, _recent: recent, createIdea, forwardFeedback, listIdeas, ingesterLog, answer, enabled, _statusOf: statusOf, _sent: sent };
+// ── The Analyst (analyst.yml) ──
+// The workflow sends HMAC(FACTORY_FEEDBACK_KEY, 'analyst') so the key itself
+// never travels; anything else gets nothing.
+function analystKey() {
+  const key = process.env.FACTORY_FEEDBACK_KEY;
+  return key ? require('crypto').createHmac('sha256', key).update('analyst').digest('hex') : null;
+}
+function analystKeyOk(given) {
+  const want = analystKey();
+  if (!want || typeof given !== 'string' || given.length !== want.length) return false;
+  return require('crypto').timingSafeEqual(Buffer.from(given), Buffer.from(want));
+}
+async function askAnalyst() {
+  if (!enabled()) return { ok: false, error: 'The factory is not connected yet.' };
+  await gh('POST', '/dispatches', { event_type: 'analyst', client_payload: { by: 'owner' } });
+  return { ok: true };
+}
+
+module.exports = { analystKey, analystKeyOk, askAnalyst, floor, _readResult: readResult, _floorCache: () => floorCache, _recent: recent, createIdea, forwardFeedback, listIdeas, ingesterLog, answer, enabled, _statusOf: statusOf, _sent: sent };
