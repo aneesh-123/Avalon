@@ -86,7 +86,7 @@
 
   // ── Create ────────────────────────────────────────────────────────────
   let categories = [];
-  const pick = { mode: 'host', cats: new Set(), rounds: 3, perRound: 6, style: 'themed', seconds: 20 };
+  const pick = { mode: 'host', cats: new Set(), rounds: 3, perRound: 6, style: 'themed', seconds: 20, difficulty: 'any' };
   let catsInitialised = false;
 
   $('triv-btn-create').addEventListener('click', () => {
@@ -161,6 +161,10 @@
     const b = e.target.closest('[data-style]');
     if (b) { pick.style = b.dataset.style; renderCreate(); }
   });
+  $('triv-diff-seg').addEventListener('click', e => {
+    const b = e.target.closest('[data-diff]');
+    if (b) { pick.difficulty = b.dataset.diff; renderCreate(); }
+  });
   $('triv-seconds-seg').addEventListener('click', e => {
     const b = e.target.closest('[data-seconds]');
     if (b) { pick.seconds = parseInt(b.dataset.seconds, 10); renderCreate(); }
@@ -181,6 +185,7 @@
     $('triv-per-minus').disabled = pick.perRound <= 3;
     $('triv-per-plus').disabled = pick.perRound >= 15;
     document.querySelectorAll('#triv-style-seg [data-style]').forEach(b => b.classList.toggle('selected', b.dataset.style === pick.style));
+    document.querySelectorAll('#triv-diff-seg [data-diff]').forEach(b => b.classList.toggle('selected', b.dataset.diff === pick.difficulty));
     document.querySelectorAll('#triv-seconds-seg [data-seconds]').forEach(b => b.classList.toggle('selected', +b.dataset.seconds === pick.seconds));
     $('triv-seconds-block').hidden = pick.mode !== 'auto';
     $('triv-phones-row').hidden = pick.mode !== 'host';
@@ -214,7 +219,7 @@
       name, token: playerToken,
       config: {
         mode: pick.mode, categories: [...pick.cats], rounds: pick.rounds, perRound: pick.perRound,
-        roundStyle: pick.style, seconds: pick.seconds, showOnPhones: $('triv-show-on-phones').checked,
+        roundStyle: pick.style, seconds: pick.seconds, difficulty: pick.difficulty, showOnPhones: $('triv-show-on-phones').checked,
       },
     });
   });
@@ -467,7 +472,7 @@
     const cats = c.categories.map(x => `<span class="triv-mini-cat">${esc(x.icon)} ${esc(x.name)}</span>`).join('');
     $('triv-lobby-summary').innerHTML = `
       <div class="triv-ls-mode">${modeLine}</div>
-      <div class="triv-ls-shape">${c.rounds} round${c.rounds > 1 ? 's' : ''} × ${c.perRound} questions · ${c.roundStyle === 'mixed' ? 'mixed categories' : 'one category per round'}</div>
+      <div class="triv-ls-shape">${c.rounds} round${c.rounds > 1 ? 's' : ''} × ${c.perRound} questions · ${c.roundStyle === 'mixed' ? 'mixed categories' : 'one category per round'}${c.difficulty === 'easy' ? ' · 😊 easy questions' : c.difficulty === 'hard' ? ' · 🔥 hard questions' : ''}</div>
       <div class="triv-ls-cats">${cats}</div>`;
 
     const you = v.you;

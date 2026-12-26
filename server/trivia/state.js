@@ -25,6 +25,7 @@ function viewFor(room, player, live) {
       perRound: room.config.perRound,
       seconds: room.config.seconds,
       roundStyle: room.config.roundStyle,
+      difficulty: room.config.difficulty || 'any',
       showOnPhones: room.config.showOnPhones,
     },
     you: player ? { id: player.id, name: player.name, teamId: player.teamId || null, isHost, quizmaster } : null,
