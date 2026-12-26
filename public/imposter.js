@@ -1230,14 +1230,16 @@
   function soloGridColumns(n) {
     // Aim for roughly three rows. Fewer columns means bigger tiles, which is
     // what actually fills a phone screen — four narrow columns left most of
-    // the page empty below the grid.
-    return Math.min(4, Math.max(2, Math.ceil(n / 3)));
+    // the page empty below the grid. Never more than three: at four, a table
+    // of 10+ got tiles too narrow to show anyone's name.
+    return Math.min(3, Math.max(2, Math.ceil(n / 3)));
   }
 
   function renderSoloGrid() {
     const grid = document.getElementById('imp-solo-grid');
     const cols = soloGridColumns(soloDeal.length);
     grid.style.setProperty('--imp-cols', cols);
+    grid.classList.toggle('dense', cols >= 3);
     // A final row holding a single tile looks like a mistake sitting hard left,
     // so centre it across the row instead.
     const orphan = soloDeal.length % cols === 1 ? soloDeal.length - 1 : -1;
