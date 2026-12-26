@@ -94,7 +94,7 @@
     .bigbtn.ghost { background: #22232c; color: #f0dfb8; }
     .play-wrap { text-align: center; padding: 30px 0 10px; }
     .replay-link { font-weight: 800; }
-    @media (max-width: 520px) { .crew { gap: 12px 4px; flex-wrap: nowrap; } .mate { width: 66px; } .av { width: 56px; height: 56px; font-size: 1.6rem; } .mate .nm { font-size: .82rem; } .bub { max-width: 84%; } }
+    @media (max-width: 520px) { .crew { gap: 12px 4px; flex-wrap: nowrap; } .mate { width: 56px; } .av { width: 50px; height: 50px; font-size: 1.45rem; } .mate .nm { font-size: .74rem; } .bub { max-width: 84%; } }
   </style>
 </head>
 <body>
@@ -122,6 +122,7 @@
     // Each agent is a character. Colors and faces only; the roles come from the agents/ files.
     const LOOK = {
       players:       { face: '👥', c: '#5b8def', name: 'Players',   does: 'Anyone playing taps Feedback and types or says what they would change.' },
+      analyst:       { face: '📊', c: '#4fc3d9', name: 'Analyst',   does: 'Once a week, studies the numbers and the feedback, and suggests what would help most.' },
       ingester:      { face: '🧠', c: '#c9a96e', name: 'Ingester',  does: 'Reads every piece of feedback, throws out spam and repeats, and hands real ideas to the Builder.' },
       builder:       { face: '🔨', c: '#9b7cf0', name: 'Builder',   does: 'Runs on Opus. Builds every change, for any game or the site, runs every test, and photographs the before and after.' },
       tester:        { face: '🧪', c: '#5fd38a', name: 'Tester',    does: 'Every 6 hours, runs every test and plays a full game with bots on the live site. Shouts if anything breaks.' },
@@ -148,8 +149,8 @@
       const reqs = data.requests || [];
       const busy = id => reqs.some(r => r.agentId === id && (r.stage === 'building' || r.stage === 'shipping'));
       const count = id => reqs.filter(r => r.agentId === id).length;
-      const ids = ['players', 'ingester', ...data.agents.map(a => a.id), 'tester', 'me'];
-      const badge = { players: data.counts.feedback, ingester: data.counts.routed, me: data.counts.review, tester: (data.tester || []).length };
+      const ids = ['players', 'analyst', 'ingester', ...data.agents.map(a => a.id), 'tester', 'me'];
+      const badge = { analyst: reqs.filter(r => r.from === 'analyst').length, players: data.counts.feedback, ingester: data.counts.routed, me: data.counts.review, tester: (data.tester || []).length };
       document.getElementById('crew').innerHTML = ids.map(id => {
         const l = look(id), n = badge[id] ?? count(id);
         const isBusy = id === 'me' ? data.counts.review > 0 : busy(id);
@@ -173,6 +174,7 @@
         const t = (data.tester || [])[0];
         st = t ? `Last check ${ago(t.at)}: ${/FAIL/.test(t.text) ? 'something broke ❌' : 'all good ✅'}` : 'First check coming up';
       } else if (selected === 'me') st = data.counts.review ? `${data.counts.review} waiting for my OK` : 'Nothing waiting';
+      else if (selected === 'analyst') st = data.analyst ? `Last report ${ago(data.analyst.at)}: ${esc(data.analyst.headline)}` : 'First report coming soon';
       else if (selected === 'ingester') st = `${data.counts.routed} handed out · ${data.counts.feedback - data.counts.routed} set aside`;
       el.style.setProperty('--c', l.c);
       el.className = 'about on';
@@ -189,10 +191,15 @@
     function story(r) {
       const ag = r.agentId, L = [];
       const pics = r.pictures || [];
-      L.push(line('players', r.from === 'owner' ? 'I have an idea 💡' : 'New feedback 💬'));
-      L.push(line('ingester', `${esc(r.title)} <span class="to">→ ${esc(look(ag).name)}</span>`));
-      if (r.stage === 'waiting') L.push(line('ingester', 'Daily limit hit. Waiting for the boss ⏸️'));
-      else L.push(line(ag, 'On it 🛠️'));
+      if (r.from === 'analyst') {
+        L.push(line('analyst', `Spotted in the numbers: ${esc(r.title)} <span class="to">→ ${esc(look(ag).name)}</span>`));
+        if (r.stage === 'waiting') L.push(line('analyst', 'Waiting for the boss to say build it ⏸️'));
+      } else {
+        L.push(line('players', r.from === 'owner' ? 'I have an idea 💡' : 'New feedback 💬'));
+        L.push(line('ingester', `${esc(r.title)} <span class="to">→ ${esc(look(ag).name)}</span>`));
+        if (r.stage === 'waiting') L.push(line('ingester', 'Daily limit hit. Waiting for the boss ⏸️'));
+      }
+      if (r.stage !== 'waiting') L.push(line(ag, 'On it 🛠️'));
       if (r.resultAt) {
         const th = pics.length ? `<div class="thumbs"><img src="${esc(pics[0].before)}" alt="before"><img src="${esc(pics[0].after)}" alt="after"></div>` : '';
         L.push(line(ag, r.tests === 'pass' ? 'Done ✨ Tests pass. Take a look' : 'Done. Take a look', th));
@@ -216,7 +223,7 @@
         const detail = `<div class="detail">
           ${r.summary ? `<p>${esc(r.summary)}</p>` : ''}
           ${pics.map(p => `<div class="ba"><figure><figcaption>BEFORE</figcaption><img src="${esc(p.before)}" alt="before" loading="lazy"></figure><figure><figcaption>AFTER</figcaption><img src="${esc(p.after)}" alt="after" loading="lazy"></figure></div>`).join('')}
-          <div class="links"><span>${r.from === 'owner' ? 'My idea' : 'From a player'} · ${ago(r.at)}</span><a class="replay-link" href="?replay=${r.number}">▶ Replay</a><a href="${esc(r.url)}" target="_blank" rel="noopener">Full log ↗</a></div>
+          <div class="links"><span>${r.from === 'owner' ? 'My idea' : r.from === 'analyst' ? 'The Analyst\'s idea' : 'From a player'} · ${ago(r.at)}</span><a class="replay-link" href="?replay=${r.number}">▶ Replay</a><a href="${esc(r.url)}" target="_blank" rel="noopener">Full log ↗</a></div>
         </div>`;
         return `<div class="conv ${isOpen ? 'open' : ''}" data-conv="${r.number}">
           <div class="conv-top"><span class="tt">${esc(look(r.agentId).face)} ${esc(r.title)}</span><span class="pill ${r.stage}">${PILL[r.stage] || esc(r.status)}</span></div>

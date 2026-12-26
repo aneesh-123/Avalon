@@ -105,6 +105,17 @@ function registerSiteRoutes(app) {
   // The factory floor: a live view of what the software factory is doing.
   // Admin-only unless FACTORY_PAGE_PUBLIC=1. Never shows players' raw words.
   const floorGate = (req, res, next) => (process.env.FACTORY_PAGE_PUBLIC === '1' ? next() : adminOnly(req, res, next));
+  // The Analyst's numbers (analyst.yml). Counts only, never feedback words.
+  // The workflow proves it holds FACTORY_FEEDBACK_KEY without sending it.
+  app.get('/api/factory/digest', rateLimit(10, 60_000), (req, res) => {
+    if (!factory.analystKeyOk(req.get('x-factory-key'))) return res.status(401).json({ ok: false });
+    metrics.getStats(28).then(s => res.json({ ok: true, ...metrics.digest(s, 28) }),
+      e => res.status(500).json({ ok: false, error: e.message }));
+  });
+  app.post('/api/admin/analyst', adminOnly, rateLimit(4, 60_000), (req, res) => {
+    factory.askAnalyst().then(r => res.json(r), ideaError(res));
+  });
+
   app.get('/factory', floorGate, (req, res) => res.sendFile(path.join(__dirname, 'factory.html')));
   app.get('/api/factory/floor', floorGate, (req, res) => {
     res.set('Cache-Control', 'no-store');

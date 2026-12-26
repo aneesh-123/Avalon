@@ -57,7 +57,7 @@ feedback. Raw words stay sealed (`FACTORY_FEEDBACK_KEY`) and appear only on
 new agent.
 
 ## 8. Few agents
-Players, Ingester, Builder, owner, Tester. Split the Builder only when it keeps
+Players, Analyst, Ingester, Builder, owner, Tester. The Analyst only suggests (`builds: false`); its ideas wait for the owner's Build it. It sees counts, never players' words. Split the Builder only when it keeps
 getting one kind of change wrong. Each agent is one file in `agents/`.
 
 ## 9. The owner's UI

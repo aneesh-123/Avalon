@@ -26,14 +26,17 @@ function parse(file) {
     name: meta.name,
     route_when: meta.route_when || '',
     fallback: meta.fallback === 'true',
+    builds: meta.builds !== 'false',
     file: `agents/${file}`,
   };
 }
 
-function listAgents() {
+// Agents that build changes, which the ingester can route to. Pass
+// { all: true } to include the others (the Analyst only suggests).
+function listAgents({ all = false } = {}) {
   return fs.readdirSync(DIR)
     .filter(f => f.endsWith('.md') && f.toLowerCase() !== 'readme.md')
-    .sort().map(parse).filter(Boolean);
+    .sort().map(parse).filter(Boolean).filter(a => all || a.builds);
 }
 
 function findAgent(id) {

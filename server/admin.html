@@ -87,16 +87,17 @@
     /* Factory operations */
     .crew { display: flex; justify-content: space-between; gap: 4px; margin: 4px 0 6px; }
     .mate { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; padding: 0; }
-    .av { position: relative; width: 60px; height: 60px; border-radius: 50%; display: grid; place-items: center; font-size: 1.75rem; flex: none;
+    .av { position: relative; width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; font-size: 1.5rem; flex: none;
       background: radial-gradient(circle at 35% 30%, var(--c), #0b0c12 120%); border: 3px solid var(--c); }
     .av.sm { width: 40px; height: 40px; font-size: 1.2rem; border-width: 2px; }
     .mate.busy .av::after { content: ''; position: absolute; inset: -8px; border-radius: 50%; border: 3px solid var(--c); animation: ring 1.6s infinite; }
     @keyframes ring { 0% { transform: scale(.9); opacity: .8; } 100% { transform: scale(1.25); opacity: 0; } }
-    .mate .nm { font-weight: 800; font-size: .9rem; color: #fff3d6; }
+    .mate .nm { font-weight: 800; font-size: .8rem; color: #fff3d6; }
     .mate.sel .av { box-shadow: 0 0 0 4px #fff3d6; }
     .about { display: none; margin: 10px 0 4px; background: #151720; border: 2px solid var(--c, #c9a96e); border-radius: 14px; padding: 12px 14px; font-weight: 600; color: #e0cfa8; }
     .about.on { display: block; }
     .about b { color: #fff3d6; }
+    .about a { color: #c9a96e; font-weight: 800; }
     .log-h { display: flex; justify-content: space-between; align-items: baseline; margin: 24px 0 10px; }
     .log-h h2 { margin: 0; font-size: 1.35rem; color: #fff3d6; }
     .log-h a { font-weight: 700; font-size: .95rem; }
@@ -282,6 +283,7 @@
     // Characters: the people and agents in the software factory (same as /factory).
     const LOOK = {
       players:  { face: '👥', c: '#5b8def', name: 'Players',  does: 'Tap Feedback in any game and type or say what they would change.' },
+      analyst:  { face: '📊', c: '#4fc3d9', name: 'Analyst',  does: 'Once a week, studies the numbers and the feedback, and suggests what would help most. You decide.' },
       ingester: { face: '🧠', c: '#c9a96e', name: 'Ingester', does: 'Reads every piece of feedback, bins spam and repeats, and hands real ideas to the Builder.' },
       builder:  { face: '🔨', c: '#9b7cf0', name: 'Builder',  does: 'Runs on Opus. Builds the change for any game, runs every test, and photographs the before and after.' },
       me:       { face: '👑', c: '#e8d5a8', name: 'You',      does: 'Look at the before and after. Nothing goes live until you tap Ship it.' },
@@ -305,7 +307,7 @@
       return data;
     }
 
-    let floor = null, said = {}, selected = null;
+    let floor = null, said = {}, selected = null, analystAsked = 0;
     // Answers you just gave, shown at once: GitHub takes ~30 s to act on them,
     // so until the server's stage moves on, show where the change is heading.
     const pending = {};
@@ -315,8 +317,8 @@
 
     function crew() {
       const reqs = floor.requests || [];
-      const busy = { builder: reqs.some(r => r.stage === 'building'), me: reqs.some(r => r.stage === 'review'), tester: reqs.some(r => r.stage === 'shipping') };
-      document.getElementById('crew').innerHTML = ['players', 'ingester', 'builder', 'me', 'tester'].map(id =>
+      const busy = { builder: reqs.some(r => r.stage === 'building'), me: reqs.some(r => r.stage === 'review'), tester: reqs.some(r => r.stage === 'shipping'), analyst: analystAsked && Date.now() - analystAsked < 300000 };
+      document.getElementById('crew').innerHTML = ['players', 'analyst', 'ingester', 'builder', 'me', 'tester'].map(id =>
         `<button class="mate ${busy[id] ? 'busy' : ''} ${selected === id ? 'sel' : ''}" data-mate="${id}">${av(id)}<span class="nm">${look(id).name}</span></button>`).join('');
       const a = document.getElementById('about');
       if (!selected) { a.className = 'about'; return; }
@@ -325,6 +327,11 @@
       if (selected === 'tester') {
         const t = (floor.tester || [])[0];
         extra = t ? ` Last check ${ago(t.at)}: ${/FAIL/.test(t.text) ? 'something broke ❌' : 'all good ✅'}` : '';
+      }
+      if (selected === 'analyst') {
+        const a2 = floor.analyst;
+        extra = (a2 ? ` <br>Last report ${ago(a2.at)}: <b>${esc(a2.headline)}</b> <a href="${esc(a2.url)}" target="_blank" rel="noopener">Read ↗</a>` : ' <br>No report yet.')
+          + `<div class="idea-row"><button class="gold" id="ask-analyst" ${busy.analyst ? 'disabled' : ''}>${busy.analyst ? 'Looking… ideas in ~5 min' : '📊 Ask the Analyst now'}</button></div>`;
       }
       a.innerHTML = `<b>${look(selected).name}.</b> ${esc(look(selected).does)}${extra}`;
     }
@@ -342,12 +349,17 @@
     }
 
     function flow(r) {
-      const S = [`${r.ask ? `<div class="one">${esc(r.ask)}</div>` : ''}<div class="meta"><span class="pill ${r.stage}">${PILL[r.stage] || esc(r.status)}</span><span class="when">${r.from === 'owner' ? '👑 You' : '👥 A player'} · ${ago(r.at)}</span></div>`];
+      const S = [`${r.ask ? `<div class="one">${esc(r.ask)}</div>` : ''}<div class="meta"><span class="pill ${r.stage}">${PILL[r.stage] || esc(r.status)}</span><span class="when">${r.from === 'owner' ? '👑 You' : r.from === 'analyst' ? '📊 Analyst' : '👥 A player'} · ${ago(r.at)}</span></div>`];
       const words = said[r.number];
-      S.push(step('players', words ? `<span class="q">“${esc(words)}”</span>` : (r.from === 'owner' ? 'Your idea 💡' : 'New feedback 💬')));
-      S.push(step('ingester', 'Real idea. Builder, this one’s yours 👉'));
-      if (r.stage === 'waiting') S.push(step('ingester', 'Daily limit reached. Waiting for you to say Build it ⏸️'));
-      else S.push(step('builder', 'On it 🛠️'));
+      if (r.from === 'analyst') {
+        S.push(step('analyst', 'Spotted something in the numbers 📊'));
+        if (r.stage === 'waiting') S.push(step('analyst', 'My idea. Tap Build it if you agree ⏸️'));
+      } else {
+        S.push(step('players', words ? `<span class="q">“${esc(words)}”</span>` : (r.from === 'owner' ? 'Your idea 💡' : 'New feedback 💬')));
+        S.push(step('ingester', 'Real idea. Builder, this one’s yours 👉'));
+        if (r.stage === 'waiting') S.push(step('ingester', 'Daily limit reached. Waiting for you to say Build it ⏸️'));
+      }
+      if (r.stage !== 'waiting') S.push(step('builder', 'On it 🛠️'));
       if (r.resultAt) S.push(step('builder', `${esc(short(r.summary) || 'Done.')}${r.tests === 'pass' ? ' <b>Tests pass ✅</b>' : ''}`));
       if (r.stage === 'stuck') S.push(step('builder', 'I need you: see the details ↗'));
       if (['shipping', 'live'].includes(r.stage)) S.push(step('me', 'Ship it ✅'));
@@ -418,6 +430,14 @@
     document.getElementById('crew').addEventListener('click', e => {
       const m = e.target.closest('[data-mate]'); if (!m) return;
       selected = selected === m.dataset.mate ? null : m.dataset.mate; crew();
+    });
+    document.getElementById('about').addEventListener('click', async e => {
+      if (!e.target.closest('#ask-analyst')) return;
+      analystAsked = Date.now(); crew();
+      const d = await api('POST', '/api/admin/analyst').catch(err => ({ ok: false, error: err.message }));
+      if (!d.ok) { analystAsked = 0; crew(); return toast(d.error || 'Could not reach the Analyst'); }
+      toast('📊 The Analyst is looking. Ideas in about 5 minutes');
+      setTimeout(loadFactory, 300000);
     });
 
     document.getElementById('log').addEventListener('click', async e => {

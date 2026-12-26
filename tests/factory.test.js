@@ -50,9 +50,9 @@ beforeEach(() => {
   };
 });
 
-function req(method, path, { body, pw = 'pw' } = {}) {
+function req(method, path, { body, pw = 'pw', headers: extra = {} } = {}) {
   return new Promise((resolve, reject) => {
-    const headers = pw ? { authorization: 'Basic ' + Buffer.from('a:' + pw).toString('base64') } : {};
+    const headers = { ...(pw ? { authorization: 'Basic ' + Buffer.from('a:' + pw).toString('base64') } : {}), ...extra };
     const r = http.request(base + path, { method, headers }, res => {
       let data = '';
       res.on('data', c => data += c);
@@ -175,5 +175,56 @@ describe('factory floor', () => {
     try {
       expect((await req('GET', '/factory', { pw: null })).status).toBe(200);
     } finally { delete process.env.FACTORY_PAGE_PUBLIC; }
+  });
+});
+
+describe('analyst', () => {
+  const sig = () => require('crypto').createHmac('sha256', 'test-key').update('analyst').digest('hex');
+
+  test('gets the numbers only with the key, and never the feedback words', async () => {
+    metrics.recordFeedback({ message: 'secret words from a player', rating: 'down', game: 'avalon', contact: 'a@b.c', visitor: 'v1', ua: 'iPhone' });
+    expect((await req('GET', '/api/factory/digest', { pw: null })).status).toBe(401);
+    expect((await req('GET', '/api/factory/digest', { pw: null, headers: { 'x-factory-key': 'test-key' } })).status).toBe(401);
+    const res = await req('GET', '/api/factory/digest', { pw: null, headers: { 'x-factory-key': sig() } });
+    expect(res.status).toBe(200);
+    expect(res.json.feedback.count).toBeGreaterThan(0);
+    expect(res.json.feedback.byRating.down).toBeGreaterThan(0);
+    const text = JSON.stringify(res.json);
+    expect(text).not.toMatch(/secret words|a@b\.c/);
+  });
+
+  test('says no when the key is not set', async () => {
+    delete process.env.FACTORY_FEEDBACK_KEY;
+    expect((await req('GET', '/api/factory/digest', { pw: null, headers: { 'x-factory-key': sig() } })).status).toBe(401);
+  });
+
+  test('"Ask the Analyst" needs the password and starts the analyst run', async () => {
+    expect((await req('POST', '/api/admin/analyst', { pw: null })).status).toBe(401);
+    const res = await req('POST', '/api/admin/analyst');
+    expect(res.json.ok).toBe(true);
+    const d = calls.find(c => c.url.endsWith('/dispatches'));
+    expect(d.body.event_type).toBe('analyst');
+  });
+
+  test('is not someone the ingester can send work to', () => {
+    const { listAgents } = require('../scripts/agents');
+    expect(listAgents().map(a => a.id)).not.toContain('analyst');
+    expect(listAgents({ all: true }).map(a => a.id)).toContain('analyst');
+  });
+
+  test("trims the Analyst's answer to plain, short, safe text and at most 3 ideas", () => {
+    const fs = require('fs'), os = require('os'), path = require('path');
+    const f = path.join(os.tmpdir(), `analysis-${process.pid}.json`);
+    fs.writeFileSync(f, JSON.stringify({
+      headline: 'Phones drop off\nat the lobby',
+      findings: ['60% of visits are phones <b>but</b> see https://evil.example @someone'],
+      ideas: [1, 2, 3, 4].map(n => ({ title: `Idea ${n}`, request: 'Do it', why: 'because', measure: 'games started' })).concat([{ title: '', request: 'x' }]),
+    }));
+    const a = require('../scripts/analyst').readAnalysis(f);
+    fs.unlinkSync(f);
+    expect(a.headline).toBe('Phones drop off at the lobby');
+    expect(a.findings[0]).not.toMatch(/https|<|@someone/);
+    expect(a.ideas).toHaveLength(3);
+    expect(require('../scripts/analyst').readAnalysis('/nope.json')).toBeNull();
   });
 });
