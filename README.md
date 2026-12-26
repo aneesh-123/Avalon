@@ -10,3 +10,4 @@ One folder per change. Each has PROOF.md with a picture of every step.
 - 2026-12-26T052301Z · [#37 Imposter: press and hold to reveal the imposter at game end](issue-37/PROOF.md) · live
 - 2026-12-26T055554Z · [#40 Simplify Imposter game creation screen](issue-40/PROOF.md) · ready
 - 2026-12-26T060445Z · [#40 Simplify Imposter game creation screen](issue-40/PROOF.md) · live
+- 2026-12-26T060616Z · [#43 Add a difficulty setting to Trivia Night](issue-43/PROOF.md) · ready
