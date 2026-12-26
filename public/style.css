@@ -2210,10 +2210,16 @@ body.ask-open { overflow: hidden; }
   background: linear-gradient(160deg, #221f3d 0%, #14121f 55%, #1d1730 100%);
   border: 1px solid #c9a96e55; border-radius: 14px;
   box-shadow: 0 4px 16px #0008, inset 0 1px 0 #c9a96e1a;
-  position: relative; overflow: hidden;
+  /* Nothing is clipped — clipping made a full table's small square tiles cut
+     the name away entirely. Without it the tile grows to fit its content. */
+  position: relative;
 }
+.imp-solo-tile > * { flex-shrink: 0; max-width: 100%; }
+/* Three across (7+ players) a square is too short for print, name and hint on
+   a narrow phone, so tiles grow to fit their content instead. */
+.imp-solo-grid.dense .imp-solo-tile { aspect-ratio: auto; min-height: 110px; padding-inline: 4px; }
 .imp-solo-tile::before {
-  content: ''; position: absolute; inset: 0;
+  content: ''; position: absolute; inset: 0; border-radius: inherit;
   background: linear-gradient(160deg, #c9a96e10 0%, transparent 55%);
   pointer-events: none;
 }
@@ -2229,7 +2235,7 @@ body.ask-open { overflow: hidden; }
 .imp-solo-tile-name {
   font-family: 'Cinzel', serif; font-size: 0.86rem; color: #e8dfc8;
   letter-spacing: 0.3px; text-align: center; line-height: 1.15;
-  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  max-width: 100%; overflow-wrap: anywhere;
 }
 .imp-solo-tile-state { font-size: 0.62rem; color: #5a4a2a; font-style: italic; }
 .imp-solo-tile.seen {
