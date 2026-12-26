@@ -126,3 +126,19 @@ to fit print, name and hint, and the name shrinks a little and may wrap
 rather than disappear. Groups of six or fewer look exactly as before.
 
 **Rejected:** a scrolling list (loses the "everyone on screen at once" grid).
+
+## 2026-12-26 — Create screen, second pass: 3-line how-to, less text (#40)
+
+**Change:** A player found the new-game screen cluttered and wanted to learn
+the game without separate rules. The create screen now opens with a numbered
+three-line how-to (secret word except the imposter · short clues · vote).
+Players and imposters sit side by side in one row; the "players"/"imposters"
+labels under the numbers are gone (the headings say it). The team-balance box
+drops its "1 Imposter" line unless a special role adds to a team. Every
+description under More options was cut to a few words (hint help, categories,
+your-words, custom word, special roles, two clue rounds, final guess). All
+options, ids and defaults unchanged. One Phone setup untouched.
+
+**Rejected:** putting the how-to behind a "?" button (the point is that a
+first-timer sees it without looking); "one word" clues in the how-to (the game
+allows short clues).

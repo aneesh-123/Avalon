@@ -537,3 +537,19 @@ body.imp-noir #imp-role-overlay, body.imp-noir .imp-overlay { background: #05070
 .imp-more-sub { font-weight: 600; font-size: .92rem; color: #d8ccb0; }
 #imp-more-body { padding-top: 6px; }
 #imp-create-section-4 { margin-top: 18px; }
+
+/* ── Create screen, second pass (2026-12-26, #40): 3-line how-to, counts side by side ── */
+body.imp-noir .imp-howto {
+  margin: 4px 0 18px; padding: 14px 16px 14px 40px;
+  background: #101720f0; border: 2px solid #ffc94a55; border-radius: 10px;
+  font-family: 'Barlow', sans-serif; font-size: 1.1rem; font-weight: 600; line-height: 1.4; color: #f2ead8;
+}
+body.imp-noir .imp-howto li { margin: 4px 0; padding-left: 2px; }
+body.imp-noir .imp-howto li::marker { color: #ffc94a; font-weight: 800; }
+body.imp-noir .imp-howto strong { color: #fff3d6; font-weight: 800; }
+body.imp-noir .imp-count-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+body.imp-noir .imp-count-row .create-section { margin: 0; text-align: center; }
+body.imp-noir .imp-count-row .section-label { margin-bottom: 8px; font-size: 1rem; text-align: center; }
+body.imp-noir .imp-count-row .player-count-picker { gap: 6px; margin-bottom: 12px; }
+body.imp-noir .imp-count-row .split-btn { width: 44px; height: 44px; min-width: 44px; }
+body.imp-noir .imp-count-row .pc-display { min-width: 40px; }
