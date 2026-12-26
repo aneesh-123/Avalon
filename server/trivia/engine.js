@@ -16,6 +16,8 @@ const MODES = ['host', 'auto'];
 const MIN_ROUNDS = 1, MAX_ROUNDS = 8;
 const MIN_PER_ROUND = 3, MAX_PER_ROUND = 15;
 const SECONDS_CHOICES = [10, 15, 20, 30, 45];
+// 'any' is the original behaviour: easy and hard questions together.
+const DIFFICULTIES = ['any', 'easy', 'hard'];
 const MAX_TEAMS = 8;
 const MAX_TEAM_NAME = 24;
 
@@ -79,6 +81,7 @@ function sanitizeConfig(raw) {
     // themed: each round is one category, cycling through the picks.
     // mixed:  every round draws from all the picked categories.
     roundStyle: c.roundStyle === 'mixed' ? 'mixed' : 'themed',
+    difficulty: DIFFICULTIES.includes(c.difficulty) ? c.difficulty : 'any',
     // Host mode only: whether players see the question text on their phones
     // while the host reads it. Off turns phones into pure buzzers.
     showOnPhones: c.showOnPhones !== false,
@@ -100,6 +103,8 @@ function buildPlan(config) {
     }
     return out;
   };
+  const level = config.difficulty || 'any';
+  const atLevel = pool => level === 'any' ? pool : pool.filter(q => q.difficulty === level);
   const selectedPool = () => config.categories.flatMap(id => questionsIn(id));
   const everything   = () => categoryList().flatMap(c => questionsIn(c.id));
 
@@ -108,9 +113,14 @@ function buildPlan(config) {
     const category = config.roundStyle === 'mixed'
       ? 'mixed'
       : config.categories[r % config.categories.length];
-    let ids = category === 'mixed' ? take(selectedPool(), config.perRound) : take(questionsIn(category), config.perRound);
+    const home = category === 'mixed' ? selectedPool() : questionsIn(category);
+    let ids = take(atLevel(home), config.perRound);
     // A themed category can run dry when it comes round a second time; top up
     // from the other picks, then from anything, rather than shortening the round.
+    // With a difficulty picked, questions at that level come first; the other
+    // level only fills a round the bank can't fill on its own.
+    if (ids.length < config.perRound) ids = ids.concat(take(atLevel(selectedPool()), config.perRound - ids.length));
+    if (ids.length < config.perRound) ids = ids.concat(take(home, config.perRound - ids.length));
     if (ids.length < config.perRound) ids = ids.concat(take(selectedPool(), config.perRound - ids.length));
     if (ids.length < config.perRound) ids = ids.concat(take(everything(), config.perRound - ids.length));
     plan.push({ category, questionIds: ids });
@@ -441,7 +451,7 @@ function resolveAutoQuestion(room, now) {
 
 module.exports = {
   // constants
-  MODES, MIN_ROUNDS, MAX_ROUNDS, MIN_PER_ROUND, MAX_PER_ROUND, SECONDS_CHOICES, MAX_TEAMS,
+  MODES, MIN_ROUNDS, MAX_ROUNDS, MIN_PER_ROUND, MAX_PER_ROUND, SECONDS_CHOICES, DIFFICULTIES, MAX_TEAMS,
   POINTS, SPEED_BONUS, BUZZ_WINDOW_MS, MAX_TRUSTED_LAG_MS, TEAM_STYLES,
   ROUND_INTRO_MS, REVEAL_MS, ROUND_END_MS,
   // config & plan

@@ -41,3 +41,13 @@ deliberately rejected.
 questions on phones" sit behind a "⚙ Rounds & timing" toggle on the New Quiz
 screen. The summary line ("24 questions · about 17 min") stays visible. Defaults
 unchanged.
+
+## 2026-12-26 — Difficulty picker (#43)
+
+**Change:** New Quiz screen has a "Difficulty" row under the categories:
+😊 Easy · 🎲 Both · 🔥 Hard, big buttons, always visible (not folded under
+"Rounds & timing", since it's a main choice). Default is Both, which is the old mix.
+Each category has about 7–8 questions tagged hard; the rest count as easy. If
+a round can't be filled at the picked level, it tops up with the other level
+rather than getting shorter. The lobby summary says "🔥 hard questions" /
+"😊 easy questions" when one is picked.

@@ -87,6 +87,57 @@ describe('config and plan', () => {
   });
 });
 
+describe('difficulty', () => {
+  test('every category has both easy and hard questions', () => {
+    for (const c of categoryList()) {
+      const qs = questionsIn(c.id);
+      expect(qs.filter(q => q.difficulty === 'hard').length).toBeGreaterThanOrEqual(6);
+      expect(qs.filter(q => q.difficulty === 'easy').length).toBeGreaterThanOrEqual(6);
+      qs.forEach(q => expect(['easy', 'hard']).toContain(q.difficulty));
+    }
+  });
+
+  test('defaults to any, the original behaviour, and rejects junk', () => {
+    expect(E.sanitizeConfig({}).difficulty).toBe('any');
+    expect(E.sanitizeConfig({ difficulty: 'nightmare' }).difficulty).toBe('any');
+    expect(E.sanitizeConfig({ difficulty: 'hard' }).difficulty).toBe('hard');
+  });
+
+  test.each(['easy', 'hard'])('%s only deals %s questions while the bank has them', level => {
+    for (let i = 0; i < 20; i++) {
+      const cfg = E.sanitizeConfig({ categories: ['marvel', 'science', 'history'], rounds: 3, perRound: 6, difficulty: level });
+      const ids = E.buildPlan(cfg).flatMap(r => r.questionIds);
+      expect(ids).toHaveLength(18);
+      ids.forEach(id => expect(questionById(id).difficulty).toBe(level));
+    }
+  });
+
+  test('mixed rounds follow the difficulty too', () => {
+    const cfg = E.sanitizeConfig({ categories: ['animals', 'food'], roundStyle: 'mixed', rounds: 2, perRound: 6, difficulty: 'easy' });
+    E.buildPlan(cfg).flatMap(r => r.questionIds).forEach(id => expect(questionById(id).difficulty).toBe('easy'));
+  });
+
+  test('any can deal both easy and hard questions', () => {
+    const levels = new Set();
+    for (let i = 0; i < 10; i++) {
+      const cfg = E.sanitizeConfig({ categories: ['geography'], rounds: 1, perRound: 15 });
+      E.buildPlan(cfg).forEach(r => r.questionIds.forEach(id => levels.add(questionById(id).difficulty)));
+    }
+    expect([...levels].sort()).toEqual(['easy', 'hard']);
+  });
+
+  test('a round the hard questions cannot fill is topped up, not shortened', () => {
+    const cfg = E.sanitizeConfig({ categories: ['spelling'], rounds: 1, perRound: 15, difficulty: 'hard' });
+    const ids = E.buildPlan(cfg)[0].questionIds;
+    expect(ids).toHaveLength(15);
+    expect(new Set(ids).size).toBe(15);
+    // Every hard spelling word comes first, before anything else fills in.
+    const hardCount = questionsIn('spelling').filter(q => q.difficulty === 'hard').length;
+    expect(ids.filter(id => questionById(id).difficulty === 'hard')).toHaveLength(hardCount);
+    ids.forEach(id => expect(questionById(id).category).toBe('spelling'));
+  });
+});
+
 describe('teams', () => {
   test('names are unique, and empty teams disappear in the lobby', () => {
     const r = room();
