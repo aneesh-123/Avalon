@@ -6,3 +6,7 @@ Every step of this change, oldest first.
 
   ![ready](story-2026-12-26T050510Z-ready.png)
 
+- **live** · 2026-12-26T051143Z
+
+  ![live](story-2026-12-26T051143Z-live.png)
+
