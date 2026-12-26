@@ -1327,7 +1327,9 @@
       }).join('')}`;
   }
 
-  document.getElementById('imp-solo-reveal-btn')?.addEventListener('click', () => {
+  // Press and hold, so a stray tap can't spoil the answer for the table.
+  const soloRevealBtn = document.getElementById('imp-solo-reveal-btn');
+  if (soloRevealBtn && window.ImpHold) window.ImpHold.holdToConfirm(soloRevealBtn, () => {
     document.getElementById('imp-solo-word').textContent = soloSecret.word;
     document.getElementById('imp-solo-cat').textContent =
       soloSecret.category ? `(${soloSecret.category})` : '';
@@ -1340,5 +1342,5 @@
         </div>`;
     }).join('');
     showScreen('imp-solo-reveal');
-  });
+  }, 1500);
 })();
