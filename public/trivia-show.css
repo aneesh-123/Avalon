@@ -468,3 +468,43 @@ body.ts-trivia .triv-podium-name { font-size: .8rem; word-break: normal; overflo
 .triv-more-toggle::after { content: '▼'; position: absolute; right: 16px; top: 50%; transform: translateY(-50%); font-size: .8rem; color: #ffd84a; }
 .triv-more-toggle.open::after { content: '▲'; }
 .triv-settings[hidden] { display: none !important; }
+
+/* ── One Phone (pass around) — public/trivia-solo.js ── */
+.triv-solo-lead { text-align: center; font-weight: 700; font-size: 1.15rem; color: #ffffff; margin: 0 0 18px; }
+.triv-solo-add { display: flex; gap: 8px; align-items: stretch; }
+.triv-solo-add .name-input-solo { flex: 1; margin: 0; }
+.triv-solo-add .primary-btn { width: auto; padding: 0 20px; margin: 0; }
+.triv-solo-names { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 20px; }
+.triv-solo-chip {
+  display: inline-flex; align-items: center; gap: 8px; padding: 8px 8px 8px 14px; border-radius: 999px;
+  background: #221558; border: 2px solid #3ee6f0; color: #ffffff; font-weight: 800; font-size: 1.1rem;
+}
+.triv-solo-x { background: none; border: none; color: #c9c2f0; font-size: 1rem; cursor: pointer; padding: 2px 6px; }
+.triv-solo-x:hover { color: #ff4d5e; }
+#triv-solo-each { margin-bottom: 18px; }
+#triv-solo-each .triv-seg-btn { flex: 1; font-size: 1.2rem; font-weight: 800; padding: 12px 0; }
+#triv-solo-start { margin-top: 6px; }
+
+.triv-solo-scores { display: flex; flex-wrap: wrap; gap: 6px; margin: -6px 0 16px; }
+.triv-solo-score {
+  display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px;
+  background: #1d1150; border: 2px solid; color: #c9c2f0; font-weight: 700; font-size: .95rem; opacity: .75;
+}
+.triv-solo-score strong { color: #ffd23f; font-family: 'Bungee', sans-serif; font-weight: 400; }
+.triv-solo-score.turn { opacity: 1; color: #ffffff; background: #3a2496; box-shadow: 0 0 16px #ffd23f55; }
+
+.triv-solo-pass {
+  text-align: center; margin: 24px 0 28px; padding: 30px 16px; border-radius: 22px;
+  background: linear-gradient(180deg, #2e1a7a 0%, #1a0c45 100%); border: 4px solid #ffd23f;
+  box-shadow: 0 0 0 6px #1a0c45, 0 0 40px #ffd23f44; animation: trivPop .35s ease;
+}
+.triv-solo-pass-label { font-weight: 800; font-size: 1.2rem; color: #ffffff; letter-spacing: .5px; }
+.triv-solo-pass-crest { font-size: 4.5rem; margin: 12px 0 6px; }
+.triv-solo-pass-name {
+  font-family: 'Bungee', sans-serif; font-size: 2.4rem; line-height: 1.1; overflow-wrap: break-word;
+  filter: brightness(1.25); text-shadow: 0 3px 0 #000;
+}
+.triv-solo-big { font-size: 1.3rem; padding: 18px; }
+.triv-solo-who { text-align: center; font-weight: 800; font-size: 1.25rem; margin: 0 0 12px; filter: brightness(1.25); }
+#triv-solo-cat-toggle { margin: 0 0 14px; }
+#triv-solo-cat-panel[hidden] { display: none !important; }
