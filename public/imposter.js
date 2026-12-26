@@ -167,9 +167,9 @@
         <span class="imp-balance-vs">vs</span>
         <span class="imp-balance-side good">Regular team <strong>${Math.max(0, regSide)}</strong></span>
       </div>
-      <div class="imp-balance-detail">${esc(parts.join(' + '))}</div>
-      ${jester ? '<div class="imp-balance-note">🃏 Jester takes a seat but plays for neither side.</div>' : ''}
-      ${ok ? '' : '<div class="imp-balance-note bad">The Regular team has to outnumber the Imposter team.</div>'}`;
+      ${parts.length > 1 ? `<div class="imp-balance-detail">${esc(parts.join(' + '))}</div>` : ''}
+      ${jester ? '<div class="imp-balance-note">🃏 Jester plays for neither side.</div>' : ''}
+      ${ok ? '' : '<div class="imp-balance-note bad">Need more regulars than imposters.</div>'}`;
   }
 
   // One create screen: players, imposters, name. Every other setting has a
