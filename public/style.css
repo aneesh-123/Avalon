@@ -2914,3 +2914,16 @@ body.has-seat-bar { padding-bottom: 60px; }
 #triv-content.triv-settled :is(.triv-intro, .triv-intro-icon, .triv-qcard,
   .triv-host-panel.answering, .triv-buzzer.won, .triv-outcome,
   .triv-choice.revealed.right, .triv-board-row, .triv-podium-step) { animation: none; }
+
+/* Trivia difficulty picker on the New Quiz screen — big and always visible. */
+.triv-diff { display: flex; gap: 8px; margin: 4px 0 22px; }
+.triv-diff-btn {
+  flex: 1; padding: 14px 6px; border-radius: 8px; cursor: pointer;
+  background: #0f1828; border: 1px solid #c9a96e33; color: #a89878;
+  font-family: 'Crimson Text', serif; font-size: 1.1rem; transition: all 0.15s;
+}
+.triv-diff-btn:hover { border-color: #c9a96e77; color: #e8dfc8; }
+.triv-diff-btn.selected {
+  background: linear-gradient(180deg, #2a1f0e 0%, #1a1206 100%);
+  border-color: #c9a96e; color: #f0e6cc; box-shadow: 0 0 10px #c9a96e22;
+}

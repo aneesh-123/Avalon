@@ -206,6 +206,14 @@ body.ts-trivia .triv-seg-btn {
   border: 2px solid #8c6cff66; border-radius: 12px; padding: 11px 6px;
 }
 body.ts-trivia .triv-seg-btn.selected { background: #ffd23f; border-color: #ffd23f; color: #1a0c45; }
+body.ts-trivia .triv-diff-btn {
+  font-family: 'Rubik', sans-serif; font-weight: 800; font-size: 1.1rem; color: #ffffff;
+  background: #1d1150; border: 3px solid #8c6cff66; border-radius: 14px; padding: 14px 6px;
+}
+body.ts-trivia .triv-diff-btn:hover { border-color: #8c6cffcc; }
+body.ts-trivia .triv-diff-btn.selected {
+  background: #ffd23f; border-color: #ffd23f; color: #1a0c45; box-shadow: 0 3px 0 #b8901a;
+}
 body.ts-trivia .triv-toggle-row strong { color: #ffffff; font-size: 1rem; font-weight: 700; }
 body.ts-trivia .triv-toggle-row em { color: #c9c2f0; font-style: normal; font-size: .9rem; }
 body.ts-trivia .triv-toggle-row input { width: 22px; height: 22px; accent-color: #ffd23f; margin-top: 2px; }

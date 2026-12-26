@@ -244,3 +244,25 @@ describe('no-host game over real sockets', () => {
     expect(q2.answers.yours).toBeNull();
   });
 });
+
+describe('difficulty over real sockets', () => {
+  const { questionById } = require('../server/trivia/questions');
+
+  test('the host’s difficulty pick reaches the room and filters the questions', async () => {
+    const { host, players: [ana] } = await setup('host', { difficulty: 'hard', perRound: 5 });
+    const lobby = await untilState(ana, v => v.teams.length === 2);
+    expect(lobby.config.difficulty).toBe('hard');
+    act(host, 'triv:start');
+    await untilState(ana, v => v.phase === 'round-intro');
+    const ids = trivRooms[host.code].plan.flatMap(r => r.questionIds);
+    expect(ids).toHaveLength(5);
+    ids.forEach(id => expect(questionById(id).difficulty).toBe('hard'));
+  });
+
+  test('a room created without a difficulty keeps the old mix', async () => {
+    const { host } = await setup('host');
+    const v = await untilState(host, s => !!s.config);
+    expect(v.config.difficulty).toBe('any');
+    expect(trivRooms[host.code].config.difficulty).toBe('any');
+  });
+});
