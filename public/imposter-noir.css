@@ -465,13 +465,14 @@ body.imp-noir .imp-tally-voters { color: #c4ccd6; }
 /* ── One phone ── */
 body.imp-noir .imp-solo-tile {
   background: linear-gradient(170deg, #f0dba6 0%, #dcbd7d 100%); border: none; border-radius: 4px 10px 10px 10px;
-  box-shadow: 0 2px 0 #b8975a, 0 8px 18px #000a; overflow: hidden; padding-top: 12px;
+  box-shadow: 0 2px 0 #b8975a, 0 8px 18px #000a; padding-top: 12px;
 }
 body.imp-noir .imp-solo-tile::before { background: none; }
 body.imp-noir .imp-solo-avatar { filter: none; }
 body.imp-noir .imp-solo-avatar .imp-print { width: 34px; height: 40px; display: block; }
 body.imp-noir .imp-solo-avatar .imp-print g { stroke: #3a2a14; }
-body.imp-noir .imp-solo-tile-name { font-family: 'Bebas Neue', Impact, sans-serif; font-size: 1.5rem; color: #1d1710; letter-spacing: .5px; line-height: 1; }
+body.imp-noir .imp-solo-tile-name { font-family: 'Bebas Neue', Impact, sans-serif; font-size: 1.5rem; overflow-wrap: anywhere; color: #1d1710; letter-spacing: .5px; line-height: 1; }
+body.imp-noir .imp-solo-grid.dense .imp-solo-tile-name { font-size: clamp(1.05rem, 5.2vw, 1.5rem); }
 body.imp-noir .imp-solo-tile-state { font-family: 'Barlow', sans-serif; font-style: normal; font-weight: 800; font-size: .72rem; color: #5a3d12; letter-spacing: 1px; text-transform: uppercase; }
 body.imp-noir .imp-solo-tile.seen { background: #1a2430; box-shadow: 0 2px 0 #0d131b; }
 body.imp-noir .imp-solo-tile.seen .imp-solo-avatar { opacity: .5; }

@@ -116,3 +116,13 @@ imposters, your name, Create Room. Categories, imposter hint, special roles,
 "⚙ More options" toggle, all with the same defaults as before. Two-clue-rounds
 text cut to one line. `spawn-imposter-bots.js` opens More options instead of
 clicking the old Continue buttons.
+
+## 2026-12-26 — One phone: names visible with a big table (#35)
+
+**Change:** With 10+ players the tap-your-name grid went four across and the
+square tiles clipped the name away — players saw only fingerprints. The grid
+now tops out at three across; at three across tiles grow taller than square
+to fit print, name and hint, and the name shrinks a little and may wrap
+rather than disappear. Groups of six or fewer look exactly as before.
+
+**Rejected:** a scrolling list (loses the "everyone on screen at once" grid).
