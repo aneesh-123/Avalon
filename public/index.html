@@ -853,6 +853,7 @@
     <div class="home-buttons">
       <button class="primary-btn" id="triv-btn-create">Create a Quiz</button>
       <button class="secondary-btn" id="triv-btn-join">Join a Quiz</button>
+      <button class="secondary-btn" id="triv-btn-solo">One Phone <em>(pass around)</em></button>
     </div>
     <div id="triv-rejoin-banner" hidden>
       <p class="rejoin-text">You were in a quiz. Jump back in?</p>
@@ -1013,6 +1014,51 @@
     <div id="triv-content"></div>
   </div>
 
+  <!-- Trivia one phone: setup -->
+  <div id="screen-triv-solo-setup" class="screen">
+    <div class="screen-header">
+      <button class="back-btn" data-back="triv-home">← Back</button>
+      <h2>One Phone</h2>
+    </div>
+    <p class="triv-solo-lead">Pass the phone. Take turns answering.</p>
+
+    <p class="section-label">Who's playing</p>
+    <div class="triv-solo-add">
+      <input id="triv-solo-name" class="name-input-solo" type="text" placeholder="Name or team" maxlength="20" autocomplete="off">
+      <button class="primary-btn" id="triv-solo-add">Add</button>
+    </div>
+    <div id="triv-solo-names" class="triv-solo-names"></div>
+
+    <p class="section-label">Questions each</p>
+    <div class="triv-seg" id="triv-solo-each">
+      <button class="triv-seg-btn" data-each="3">3</button>
+      <button class="triv-seg-btn selected" data-each="5">5</button>
+      <button class="triv-seg-btn" data-each="10">10</button>
+    </div>
+
+    <button class="triv-more-toggle" id="triv-solo-cat-toggle" aria-expanded="false">🎲 Categories: <span id="triv-solo-cat-sum">all</span></button>
+    <div id="triv-solo-cat-panel" hidden>
+      <div class="triv-cat-head">
+        <p class="section-label">Categories</p>
+        <button class="triv-link-btn" id="triv-solo-cat-all">Select all</button>
+      </div>
+      <div class="triv-cats" id="triv-solo-cats"></div>
+    </div>
+
+    <p class="error-msg" id="triv-solo-error"></p>
+    <button class="primary-btn" id="triv-solo-start" disabled>Start →</button>
+  </div>
+
+  <!-- Trivia one phone: play -->
+  <div id="screen-triv-solo" class="screen">
+    <div class="triv-bar">
+      <div class="triv-bar-left" id="triv-solo-bar"></div>
+      <button class="triv-bar-score" id="triv-solo-quit" title="End game">✕ End</button>
+    </div>
+    <div id="triv-solo-scores" class="triv-solo-scores"></div>
+    <div id="triv-solo-content"></div>
+  </div>
+
   <!-- Trivia scoreboard overlay -->
   <div id="triv-board-overlay" hidden>
     <div class="triv-board-card">
@@ -1135,6 +1181,7 @@
   <script src="imposter.js"></script>
   <script src="trivia-show.js"></script>
   <script src="trivia.js"></script>
+  <script src="trivia-solo.js"></script>
   <script src="council.js"></script>
   <script src="council-tutorial.js"></script>
   <script src="site.js"></script>

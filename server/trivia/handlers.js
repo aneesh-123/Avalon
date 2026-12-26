@@ -10,6 +10,7 @@ const { trivRooms, getTrivRoom, getTrivRoomOf, randomTrivCode } = require('./roo
 const E = require('./engine');
 const { viewFor } = require('./state');
 const { categoryList } = require('./questions');
+const { soloDeal } = require('./solo');
 const db = require('../db');
 const { guardedOn, cleanName, isLiveSocket, EMPTY_ROOM_GRACE_MS, later } = require('../safeSocket');
 
@@ -187,6 +188,15 @@ module.exports = function registerTriviaHandlers(io) {
     // depends on this, so it is as small and fast as a handler can be.
     on('triv:clock', (_payload, ack) => {
       if (typeof ack === 'function') ack({ now: Date.now() });
+    });
+
+    // One phone, passed round the table. No room: the deal goes straight back
+    // to the phone that asked (see solo.js).
+    on('triv:solo-deal', payload => {
+      const { names, config } = payload && typeof payload === 'object' ? payload : {};
+      const deal = soloDeal(names, config);
+      if (deal.error) { socket.emit('triv:solo-error', deal.error); return; }
+      socket.emit('triv:solo-dealt', deal);
     });
 
     on('triv:create-room', ({ name, token, config }) => {

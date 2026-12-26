@@ -42,6 +42,18 @@ questions on phones" sit behind a "⚙ Rounds & timing" toggle on the New Quiz
 screen. The summary line ("24 questions · about 17 min") stays visible. Defaults
 unchanged.
 
+## 2026-12-26 — One Phone (pass around) (#42)
+
+**Change:** A third button on the Trivia home, "One Phone (pass around)",
+following Imposter's pass-and-play. Setup is names (1–8 players or teams),
+questions each (3 / 5 / 10, default 5) and categories (all on, folded behind
+a "🎲 Categories: all" toggle so Start stays on the first screen). Each
+question goes to the next name in turn: a "Pass the phone to …" card, then the
+question with A–D, then the answer at once and Next. 100 points a right
+answer.
+**Deliberately left out:** a timer and a speed bonus (one person answers at a
+time, so there is no race), stealing a missed question, rounds. With one
+player the pass card is skipped.
 ## 2026-12-26 — Difficulty picker (#43)
 
 **Change:** New Quiz screen has a "Difficulty" row under the categories:
